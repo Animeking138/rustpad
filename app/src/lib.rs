@@ -270,11 +270,11 @@ fn connect_callbacks(ui: &MainWindow, state: &SharedState) {
                 return;
             };
             let mut st = state.borrow_mut();
-            st.lang = st.lang.toggle();
-            st.notebook.set_language(st.lang);
+            let lang = st.lang.toggle();
+            st.lang = lang;
+            st.notebook.set_language(lang);
             st.dirty = true;
             let saved = st.flush();
-            let lang = st.lang;
             let status = status_text(lang, saved, st.editor_open, st.current_id);
             let title_rtl = field_is_rtl(&st.editor_title, lang);
             let body_rtl = field_is_rtl(&st.editor_body, lang);
