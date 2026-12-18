@@ -10,6 +10,10 @@ you type, with a visual saved state in the editor.
 
 ## Features
 
+- **Full Arabic & English support** — auto-detects the phone language, includes
+  a minimal `ع` / `EN` toggle in the header (saved on-device), mirrors the UI
+  for RTL, auto-aligns Arabic and English notes separately, and bundles
+  `Noto Sans Arabic` (Regular & Bold) so Arabic always renders cleanly.
 - **Minimal notes list** with title, one-line preview and a relative "edited" time.
 - **Instant search** across titles and bodies (case-insensitive).
 - **Distraction-free editor** directly on AMOLED black — title, multiline body,
@@ -86,6 +90,7 @@ an empty list instead of crashing, so a later save cannot overwrite it.
 │   ├── examples/desktop.rs       # desktop preview entry point
 │   ├── src/lib.rs                # state machine, callbacks, android_main, autosave
 │   ├── ui/                       # Slint UI
+│   │   ├── fonts/                # bundled Noto Sans Arabic (Regular, Bold, OFL)
 │   │   ├── main.slint            # window, safe area, Back handling, delete dialog
 │   │   ├── notes-view.slint      # header, search, hairline list, empty state, FAB
 │   │   ├── editor-view.slint     # top bar, title, full-bleed multiline editor

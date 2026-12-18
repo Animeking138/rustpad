@@ -7,6 +7,11 @@ export component EditorView inherits Rectangle {
     in-out property <string> editing-title;
     in-out property <string> editing-body;
     in property <int> editing-id: 0;
+    in property <bool> rtl: false;
+    in property <bool> title-rtl: false;
+    in property <bool> body-rtl: false;
+    in property <string> title-placeholder: "Title";
+    in property <string> body-placeholder: "Write…";
     in property <string> save-status: "Saved";
     in property <bool> unsaved: false;
 
@@ -20,7 +25,7 @@ export component EditorView inherits Rectangle {
     // ---- Top bar ------------------------------------------------------------
 
     Rectangle {
-        x: 8px;
+        x: root.rtl ? parent.width - 52px : 8px;
         y: 6px;
         width: 44px;
         height: 44px;
@@ -31,6 +36,7 @@ export component EditorView inherits Rectangle {
         BackGlyph {
             x: 11px;
             y: 11px;
+            rtl: root.rtl;
             tint: Theme.text;
         }
 
@@ -54,7 +60,7 @@ export component EditorView inherits Rectangle {
     }
 
     if root.editing-id != 0 : Rectangle {
-        x: parent.width - 52px;
+        x: root.rtl ? 8px : parent.width - 52px;
         y: 6px;
         width: 44px;
         height: 44px;
@@ -92,6 +98,7 @@ export component EditorView inherits Rectangle {
         color: Theme.text;
         font-size: 24px;
         font-weight: 700;
+        horizontal-alignment: root.title-rtl ? right : left;
         vertical-alignment: center;
         single-line: true;
         selection-background-color: Theme.accent;
@@ -104,10 +111,11 @@ export component EditorView inherits Rectangle {
         y: 66px;
         width: parent.width - 40px;
         height: 46px;
-        text: "Title";
+        text: root.title-placeholder;
         color: Theme.faint;
         font-size: 24px;
         font-weight: 700;
+        horizontal-alignment: root.rtl ? right : left;
         vertical-alignment: center;
         visible: root.editing-title == "" && title-input.preedit-text == "";
     }
@@ -127,6 +135,7 @@ export component EditorView inherits Rectangle {
             text <=> root.editing-body;
             color: Theme.text;
             font-size: 16px;
+            horizontal-alignment: root.body-rtl ? right : left;
             single-line: false;
             wrap: word-wrap;
             page-height: body-scroll.visible-height;
@@ -159,9 +168,10 @@ export component EditorView inherits Rectangle {
         y: 120px;
         width: parent.width - 40px;
         height: 24px;
-        text: "Write…";
+        text: root.body-placeholder;
         color: Theme.faint;
         font-size: 16px;
+        horizontal-alignment: root.rtl ? right : left;
         vertical-alignment: center;
         visible: root.editing-body == "" && input.preedit-text == "";
     }

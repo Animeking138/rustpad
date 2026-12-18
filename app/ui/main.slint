@@ -1,4 +1,6 @@
 import { Palette } from "std-widgets.slint";
+import "fonts/NotoSansArabic-Regular.ttf";
+import "fonts/NotoSansArabic-Bold.ttf";
 import { Theme } from "theme.slint";
 import { NoteItem } from "note-item.slint";
 import { NotesView } from "notes-view.slint";
@@ -9,6 +11,9 @@ export component MainWindow inherits Window {
     preferred-width: 412px;
     preferred-height: 892px;
     background: Theme.bg;
+    // Ensures Arabic glyphs always render cleanly on every Android device;
+    // Fontique falls back to the system Latin font for A-Z / a-z.
+    default-font-family: "Noto Sans Arabic";
 
     init => {
         Palette.color-scheme = ColorScheme.dark;
@@ -21,6 +26,19 @@ export component MainWindow inherits Window {
     in-out property <string> editing-title: "";
     in-out property <string> editing-body: "";
     in-out property <string> search-text: "";
+    in-out property <bool> rtl: false;
+    in-out property <bool> search-rtl: false;
+    in-out property <bool> editing-title-rtl: false;
+    in-out property <bool> editing-body-rtl: false;
+    in-out property <string> header-title: "Notes";
+    in-out property <string> lang-toggle-label: "ع";
+    in-out property <string> search-placeholder: "Search";
+    in-out property <string> title-placeholder: "Title";
+    in-out property <string> body-placeholder: "Write…";
+    in-out property <string> delete-title: "Delete note?";
+    in-out property <string> delete-body: "This can't be undone.";
+    in-out property <string> cancel-label: "Cancel";
+    in-out property <string> delete-label: "Delete";
     in-out property <string> save-status: "Saved";
     in-out property <string> empty-title: "No notes";
     in-out property <string> empty-body: "Tap + to start writing.";
@@ -41,6 +59,7 @@ export component MainWindow inherits Window {
     callback request-delete();
     callback cancel-delete();
     callback delete-confirmed();
+    callback toggle-language();
 
     // Debounced autosave: edits mark `unsaved`; once typing pauses, Rust
     // writes the notebook atomically and clears the flag.
@@ -89,6 +108,11 @@ export component MainWindow inherits Window {
                 editing-title <=> root.editing-title;
                 editing-body <=> root.editing-body;
                 editing-id: root.editing-id;
+                rtl: root.rtl;
+                title-rtl: root.editing-title-rtl;
+                body-rtl: root.editing-body-rtl;
+                title-placeholder: root.title-placeholder;
+                body-placeholder: root.body-placeholder;
                 save-status: root.save-status;
                 unsaved: root.unsaved;
 
@@ -105,6 +129,11 @@ export component MainWindow inherits Window {
                 height: 100%;
                 notes: root.notes;
                 search-text <=> root.search-text;
+                rtl: root.rtl;
+                search-rtl: root.search-rtl;
+                header-title: root.header-title;
+                lang-toggle-label: root.lang-toggle-label;
+                search-placeholder: root.search-placeholder;
                 empty-title: root.empty-title;
                 empty-body: root.empty-body;
                 show-empty: root.show-empty;
@@ -112,6 +141,7 @@ export component MainWindow inherits Window {
                 open-note(id) => { root.open-note(id); }
                 new-note => { root.new-note(); }
                 search-changed(text) => { root.search-changed(text); }
+                toggle-language => { root.toggle-language(); }
             }
         }
 
@@ -146,7 +176,7 @@ export component MainWindow inherits Window {
                     y: 22px;
                     width: parent.width - 40px;
                     height: 26px;
-                    text: "Delete note?";
+                    text: root.delete-title;
                     color: Theme.text;
                     font-size: 19px;
                     font-weight: 700;
@@ -159,7 +189,7 @@ export component MainWindow inherits Window {
                     y: 52px;
                     width: parent.width - 48px;
                     height: 24px;
-                    text: "This can't be undone.";
+                    text: root.delete-body;
                     color: Theme.muted;
                     font-size: 14px;
                     horizontal-alignment: center;
@@ -167,7 +197,7 @@ export component MainWindow inherits Window {
                 }
 
                 Rectangle {
-                    x: 20px;
+                    x: root.rtl ? 32px + (parent.width - 52px) / 2 : 20px;
                     y: 98px;
                     width: (parent.width - 52px) / 2;
                     height: 44px;
@@ -179,7 +209,7 @@ export component MainWindow inherits Window {
                     Text {
                         width: 100%;
                         height: 100%;
-                        text: "Cancel";
+                        text: root.cancel-label;
                         color: Theme.text;
                         font-size: 15px;
                         font-weight: 600;
@@ -193,7 +223,7 @@ export component MainWindow inherits Window {
                 }
 
                 Rectangle {
-                    x: 32px + (parent.width - 52px) / 2;
+                    x: root.rtl ? 20px : 32px + (parent.width - 52px) / 2;
                     y: 98px;
                     width: (parent.width - 52px) / 2;
                     height: 44px;
@@ -203,7 +233,7 @@ export component MainWindow inherits Window {
                     Text {
                         width: 100%;
                         height: 100%;
-                        text: "Delete";
+                        text: root.delete-label;
                         color: Theme.on_danger;
                         font-size: 15px;
                         font-weight: 700;

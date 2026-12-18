@@ -17,6 +17,7 @@ path = "examples/desktop.rs"
 
 [dependencies]
 rustpad-core = { workspace = true }
+sys-locale = "0.3"
 
 # On Android: Slint's android-activity backend with the Skia renderer.
 [target.'cfg(target_os = "android")'.dependencies.slint]

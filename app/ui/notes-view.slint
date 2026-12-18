@@ -6,6 +6,7 @@ import { PlusGlyph, SearchGlyph } from "icons.slint";
 // Minimal full-width row separated by a hairline divider.
 component NoteRow inherits Rectangle {
     in property <NoteItem> note;
+    in property <bool> rtl: false;
     callback select();
 
     height: 76px;
@@ -17,7 +18,7 @@ component NoteRow inherits Rectangle {
     }
 
     Text {
-        x: 20px;
+        x: root.rtl ? 96px : 20px;
         y: 16px;
         width: parent.width - 116px;
         height: 22px;
@@ -25,12 +26,13 @@ component NoteRow inherits Rectangle {
         color: Theme.text;
         font-size: 16px;
         font-weight: 600;
+        horizontal-alignment: root.note.title_rtl ? right : left;
         vertical-alignment: center;
         overflow: elide;
     }
 
     Text {
-        x: parent.width - 92px;
+        x: root.rtl ? 20px : parent.width - 92px;
         y: 16px;
         width: 72px;
         height: 22px;
@@ -38,7 +40,7 @@ component NoteRow inherits Rectangle {
         color: Theme.accent;
         font-size: 12px;
         font-weight: 500;
-        horizontal-alignment: right;
+        horizontal-alignment: root.rtl ? left : right;
         vertical-alignment: center;
         overflow: elide;
     }
@@ -51,6 +53,7 @@ component NoteRow inherits Rectangle {
         text: root.note.preview;
         color: Theme.muted;
         font-size: 14px;
+        horizontal-alignment: root.note.preview_rtl ? right : left;
         vertical-alignment: center;
         overflow: elide;
     }
@@ -64,10 +67,16 @@ component NoteRow inherits Rectangle {
     }
 }
 
-// Home screen: title, flat search field, hairline note list and orange + FAB.
+// Home screen: title, minimal language toggle, flat search field, hairline
+// note list and orange + FAB. Mirrors cleanly for RTL.
 export component NotesView inherits Rectangle {
     in property <[NoteItem]> notes;
     in-out property <string> search-text;
+    in property <bool> rtl: false;
+    in property <bool> search-rtl: false;
+    in property <string> header-title: "Notes";
+    in property <string> lang-toggle-label: "ع";
+    in property <string> search-placeholder: "Search";
     in property <string> empty-title;
     in property <string> empty-body;
     in property <bool> show-empty;
@@ -75,20 +84,50 @@ export component NotesView inherits Rectangle {
     callback open-note(int);
     callback new-note();
     callback search-changed(string);
+    callback toggle-language();
 
     background: transparent;
 
     // ---- Header -------------------------------------------------------------
 
     Text {
-        x: 20px;
+        x: root.rtl ? 72px : 20px;
         y: 16px;
+        width: parent.width - 92px;
         height: 44px;
-        text: "Notes";
+        text: root.header-title;
         color: Theme.text;
         font-size: 32px;
         font-weight: 700;
+        horizontal-alignment: root.rtl ? right : left;
         vertical-alignment: center;
+    }
+
+    Rectangle {
+        x: root.rtl ? 20px : parent.width - 64px;
+        y: 21px;
+        width: 44px;
+        height: 34px;
+        border-radius: 10px;
+        background: lang-touch.pressed ? Theme.surface_pressed : Theme.surface;
+        border-width: 1px;
+        border-color: Theme.line;
+        animate background { duration: 90ms; }
+
+        Text {
+            width: 100%;
+            height: 100%;
+            text: root.lang-toggle-label;
+            color: Theme.accent;
+            font-size: 14px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        lang-touch := TouchArea {
+            clicked => { root.toggle-language(); }
+        }
     }
 
     // ---- Search -------------------------------------------------------------
@@ -105,19 +144,20 @@ export component NotesView inherits Rectangle {
         animate border-color { duration: 120ms; }
 
         SearchGlyph {
-            x: 13px;
+            x: root.rtl ? parent.width - 31px : 13px;
             y: 13px;
             tint: search-input.has-focus ? Theme.accent : Theme.muted;
         }
 
         search-input := TextInput {
-            x: 40px;
+            x: root.rtl ? (root.search-text != "" ? 44px : 14px) : 40px;
             y: 1px;
             width: parent.width - 40px - (root.search-text != "" ? 44px : 14px);
             height: 42px;
             text <=> root.search-text;
             font-size: 15px;
             color: Theme.text;
+            horizontal-alignment: root.search-rtl ? right : left;
             vertical-alignment: center;
             single-line: true;
             selection-background-color: Theme.accent;
@@ -126,19 +166,20 @@ export component NotesView inherits Rectangle {
         }
 
         Text {
-            x: 40px;
+            x: root.rtl ? 14px : 40px;
             y: 1px;
             width: parent.width - 54px;
             height: 42px;
-            text: "Search";
+            text: root.search-placeholder;
             color: Theme.faint;
             font-size: 15px;
+            horizontal-alignment: root.rtl ? right : left;
             vertical-alignment: center;
             visible: root.search-text == "" && search-input.preedit-text == "";
         }
 
         if root.search-text != "" : Rectangle {
-            x: parent.width - 44px;
+            x: root.rtl ? 0px : parent.width - 44px;
             y: 0px;
             width: 44px;
             height: 44px;
@@ -173,6 +214,7 @@ export component NotesView inherits Rectangle {
 
         for note in root.notes : NoteRow {
             note: note;
+            rtl: root.rtl;
             select => { root.open-note(note.id); }
         }
     }
@@ -216,7 +258,7 @@ export component NotesView inherits Rectangle {
     // ---- Floating action button --------------------------------------------
 
     Rectangle {
-        x: parent.width - 76px;
+        x: root.rtl ? 20px : parent.width - 76px;
         y: parent.height - 76px;
         width: 56px;
         height: 56px;

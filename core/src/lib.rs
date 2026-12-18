@@ -10,6 +10,72 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// UI language supported by RustPad.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    En,
+    Ar,
+}
+
+impl Language {
+    /// Detect a supported language from a BCP 47 locale tag (e.g. `"ar-SA"`, `"ar_EG"`).
+    pub fn from_locale(tag: &str) -> Self {
+        let lower = tag.trim().to_ascii_lowercase();
+        if lower == "ar" || lower.starts_with("ar-") || lower.starts_with("ar_") {
+            Self::Ar
+        } else {
+            Self::En
+        }
+    }
+
+    /// Flip between English and Arabic.
+    pub fn toggle(self) -> Self {
+        match self {
+            Self::En => Self::Ar,
+            Self::Ar => Self::En,
+        }
+    }
+
+    pub fn is_rtl(self) -> bool {
+        matches!(self, Self::Ar)
+    }
+}
+
+/// Returns `true` if `ch` is a right-to-left Arabic or Hebrew script character.
+fn is_rtl_char(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x0590..=0x05FF   // Hebrew
+            | 0x0600..=0x06FF // Arabic
+            | 0x0750..=0x077F // Arabic Supplement
+            | 0x0870..=0x08FF // Arabic Extended-B / Extended-A
+            | 0xFB50..=0xFDFF // Arabic Presentation Forms-A
+            | 0xFE70..=0xFEFF // Arabic Presentation Forms-B
+    )
+}
+
+/// Returns `true` if `text` contains any Arabic/RTL script character.
+pub fn contains_arabic(text: &str) -> bool {
+    text.chars().any(is_rtl_char)
+}
+
+/// Inspect the first strong directional character in `text`:
+/// `Some(true)` for RTL (Arabic/Hebrew), `Some(false)` for LTR letters,
+/// or `None` when empty / punctuation / digits only.
+pub fn detect_text_rtl(text: &str) -> Option<bool> {
+    for ch in text.chars() {
+        if is_rtl_char(ch) {
+            return Some(true);
+        }
+        if ch.is_alphabetic() {
+            return Some(false);
+        }
+    }
+    None
+}
+
 /// A single plain-text note.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Note {
@@ -25,9 +91,16 @@ pub struct Note {
 impl Note {
     /// Title to show in lists and previews. Empty titles get a friendly label.
     pub fn display_title(&self) -> &str {
+        self.display_title_for(Language::En)
+    }
+
+    pub fn display_title_for(&self, lang: Language) -> &str {
         let trimmed = self.title.trim();
         if trimmed.is_empty() {
-            "Untitled note"
+            match lang {
+                Language::En => "Untitled note",
+                Language::Ar => "ملاحظة بدون عنوان",
+            }
         } else {
             trimmed
         }
@@ -35,29 +108,54 @@ impl Note {
 
     /// One-line body preview with whitespace collapsed and a sensible cap.
     pub fn preview(&self) -> String {
+        self.preview_for(Language::En)
+    }
+
+    pub fn preview_for(&self, lang: Language) -> String {
         let collapsed = self.body.split_whitespace().collect::<Vec<_>>().join(" ");
         if collapsed.is_empty() {
-            "No additional text".to_string()
+            match lang {
+                Language::En => "No additional text".to_string(),
+                Language::Ar => "لا يوجد نص إضافي".to_string(),
+            }
         } else {
             ellipsize(&collapsed, 120)
         }
     }
 }
 
-const MONTHS: [&str; 12] = [
+const MONTHS_EN: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+const MONTHS_AR: [&str; 12] = [
+    "يناير",
+    "فبراير",
+    "مارس",
+    "أبريل",
+    "مايو",
+    "يونيو",
+    "يوليو",
+    "أغسطس",
+    "سبتمبر",
+    "أكتوبر",
+    "نوفمبر",
+    "ديسمبر",
 ];
 
 const DAY_MS: u64 = 86_400_000;
 
-/// The notebook is the whole persisted document: a list of notes plus the next
-/// id to hand out. Ids are never reused, even after deletion.
+/// The notebook is the whole persisted document: a list of notes, the next
+/// id to hand out, and an optional user-selected UI language override.
+/// Ids are never reused, even after deletion.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Notebook {
     #[serde(default)]
     notes: Vec<Note>,
     #[serde(default)]
     next_id: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    language: Option<Language>,
 }
 
 impl Notebook {
@@ -120,6 +218,14 @@ impl Notebook {
 
     pub fn notes(&self) -> &[Note] {
         &self.notes
+    }
+
+    pub fn language(&self) -> Option<Language> {
+        self.language
+    }
+
+    pub fn set_language(&mut self, lang: Language) {
+        self.language = Some(lang);
     }
 
     pub fn len(&self) -> usize {
@@ -227,28 +333,60 @@ pub fn word_count_label(text: &str) -> String {
 
 /// Short relative timestamp for the note list.
 pub fn format_relative_time(updated_at_ms: u64, now_ms: u64) -> String {
+    format_relative_time_for(updated_at_ms, now_ms, Language::En)
+}
+
+/// Short relative timestamp localized for English or Arabic.
+pub fn format_relative_time_for(updated_at_ms: u64, now_ms: u64, lang: Language) -> String {
     let elapsed_secs = now_ms.saturating_sub(updated_at_ms) / 1000;
 
-    if elapsed_secs < 45 {
-        return "Just now".to_string();
-    }
-    if elapsed_secs < 3_600 {
-        return format!("{}m ago", (elapsed_secs / 60).max(1));
-    }
-    if elapsed_secs < 86_400 {
-        return format!("{}h ago", elapsed_secs / 3_600);
-    }
-    if elapsed_secs < 7 * 86_400 {
-        return format!("{}d ago", elapsed_secs / 86_400);
-    }
+    match lang {
+        Language::En => {
+            if elapsed_secs < 45 {
+                return "Just now".to_string();
+            }
+            if elapsed_secs < 3_600 {
+                return format!("{}m ago", (elapsed_secs / 60).max(1));
+            }
+            if elapsed_secs < 86_400 {
+                return format!("{}h ago", elapsed_secs / 3_600);
+            }
+            if elapsed_secs < 7 * 86_400 {
+                return format!("{}d ago", elapsed_secs / 86_400);
+            }
 
-    let updated = civil_from_days((updated_at_ms / DAY_MS) as i64);
-    let today = civil_from_days((now_ms / DAY_MS) as i64);
-    let month = MONTHS[(updated.1 - 1) as usize];
-    if updated.0 == today.0 {
-        format!("{month} {}", updated.2)
-    } else {
-        format!("{month} {}, {}", updated.2, updated.0)
+            let updated = civil_from_days((updated_at_ms / DAY_MS) as i64);
+            let today = civil_from_days((now_ms / DAY_MS) as i64);
+            let month = MONTHS_EN[(updated.1 - 1) as usize];
+            if updated.0 == today.0 {
+                format!("{month} {}", updated.2)
+            } else {
+                format!("{month} {}, {}", updated.2, updated.0)
+            }
+        }
+        Language::Ar => {
+            if elapsed_secs < 45 {
+                return "الآن".to_string();
+            }
+            if elapsed_secs < 3_600 {
+                return format!("منذ {} د", (elapsed_secs / 60).max(1));
+            }
+            if elapsed_secs < 86_400 {
+                return format!("منذ {} س", elapsed_secs / 3_600);
+            }
+            if elapsed_secs < 7 * 86_400 {
+                return format!("منذ {} ي", elapsed_secs / 86_400);
+            }
+
+            let updated = civil_from_days((updated_at_ms / DAY_MS) as i64);
+            let today = civil_from_days((now_ms / DAY_MS) as i64);
+            let month = MONTHS_AR[(updated.1 - 1) as usize];
+            if updated.0 == today.0 {
+                format!("{} {month}", updated.2)
+            } else {
+                format!("{} {month} {}", updated.2, updated.0)
+            }
+        }
     }
 }
 
@@ -406,5 +544,68 @@ mod tests {
         assert_eq!(word_count_label(""), "0 words");
         assert_eq!(word_count_label("  hello  "), "1 word");
         assert_eq!(word_count_label("hello brave new world"), "4 words");
+    }
+
+    #[test]
+    fn language_locale_detection_and_toggle() {
+        assert_eq!(Language::from_locale("ar"), Language::Ar);
+        assert_eq!(Language::from_locale("ar-SA"), Language::Ar);
+        assert_eq!(Language::from_locale("ar_EG"), Language::Ar);
+        assert_eq!(Language::from_locale(" AR-MA "), Language::Ar);
+        assert_eq!(Language::from_locale("en-US"), Language::En);
+        assert_eq!(Language::from_locale(""), Language::En);
+        assert_eq!(Language::En.toggle(), Language::Ar);
+        assert_eq!(Language::Ar.toggle(), Language::En);
+        assert!(Language::Ar.is_rtl());
+        assert!(!Language::En.is_rtl());
+    }
+
+    #[test]
+    fn text_direction_detection() {
+        assert_eq!(detect_text_rtl("مرحبا بالعالم"), Some(true));
+        assert_eq!(detect_text_rtl("123 قائمة التسوق"), Some(true));
+        assert_eq!(detect_text_rtl("Hello مرحبا"), Some(false));
+        assert_eq!(detect_text_rtl("English note"), Some(false));
+        assert_eq!(detect_text_rtl("12345 !!!"), None);
+        assert_eq!(detect_text_rtl("   "), None);
+        assert!(contains_arabic("Note عن Rust"));
+        assert!(!contains_arabic("Plain English"));
+    }
+
+    #[test]
+    fn arabic_labels_and_timestamps() {
+        let note = Note {
+            id: 1,
+            title: "".to_string(),
+            body: "   ".to_string(),
+            created_at: 0,
+            updated_at: 0,
+        };
+        assert_eq!(note.display_title_for(Language::Ar), "ملاحظة بدون عنوان");
+        assert_eq!(note.preview_for(Language::Ar), "لا يوجد نص إضافي");
+
+        let now = 10 * DAY_MS + 5_000;
+        assert_eq!(format_relative_time_for(now - 10_000, now, Language::Ar), "الآن");
+        assert_eq!(format_relative_time_for(now - 5 * 60_000, now, Language::Ar), "منذ 5 د");
+        assert_eq!(format_relative_time_for(now - 2 * 3_600_000, now, Language::Ar), "منذ 2 س");
+        assert_eq!(format_relative_time_for(now - 3 * DAY_MS, now, Language::Ar), "منذ 3 ي");
+        assert_eq!(format_relative_time_for(0, now, Language::Ar), "1 يناير");
+        assert_eq!(format_relative_time_for(0, 400 * DAY_MS, Language::Ar), "1 يناير 1970");
+    }
+
+    #[test]
+    fn language_persists_and_old_json_loads() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notes.json");
+
+        // Old format without `language` field still loads cleanly.
+        fs::write(&path, r#"{"notes":[],"next_id":1}"#).unwrap();
+        let mut nb = Notebook::load(&path).unwrap();
+        assert_eq!(nb.language(), None);
+
+        nb.set_language(Language::Ar);
+        nb.save(&path).unwrap();
+        let reloaded = Notebook::load(&path).unwrap();
+        assert_eq!(reloaded.language(), Some(Language::Ar));
     }
 }
