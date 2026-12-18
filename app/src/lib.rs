@@ -371,8 +371,9 @@ fn connect_callbacks(ui: &MainWindow, state: &SharedState) {
                 return;
             };
             let mut st = state.borrow_mut();
-            if st.current_id != 0 {
-                st.notebook.delete_note(st.current_id);
+            let id = st.current_id;
+            if id != 0 {
+                st.notebook.delete_note(id);
                 st.dirty = true;
             }
             st.current_id = 0;
