@@ -3,7 +3,6 @@ import { Theme } from "theme.slint";
 import { NoteItem } from "note-item.slint";
 import { NotesView } from "notes-view.slint";
 import { EditorView } from "editor-view.slint";
-import { TrashGlyph } from "icons.slint";
 
 export component MainWindow inherits Window {
     title: "RustPad";
@@ -11,8 +10,6 @@ export component MainWindow inherits Window {
     preferred-height: 892px;
     background: Theme.bg;
 
-    // Keep the standard widgets we use (ScrollView's scrollbars) in our dark
-    // palette, regardless of the phone's system theme.
     init => {
         Palette.color-scheme = ColorScheme.dark;
     }
@@ -25,10 +22,8 @@ export component MainWindow inherits Window {
     in-out property <string> editing-body: "";
     in-out property <string> search-text: "";
     in-out property <string> save-status: "Saved";
-    in-out property <string> word-count-label: "0 words";
-    in-out property <string> list-summary: "0 notes";
-    in-out property <string> empty-title: "No notes yet";
-    in-out property <string> empty-body: "Tap the + button to capture your first thought.";
+    in-out property <string> empty-title: "No notes";
+    in-out property <string> empty-body: "Tap + to start writing.";
     in-out property <bool> show-empty: true;
     in-out property <bool> editor-open: false;
     in-out property <bool> unsaved: false;
@@ -55,8 +50,6 @@ export component MainWindow inherits Window {
         triggered => { root.flush-notes(); }
     }
 
-    // Keep initial keyboard focus on the key handler; it is an ancestor of
-    // the text inputs, so Back bubbles up to it while typing too.
     forward-focus: back-handler;
 
     back-handler := FocusScope {
@@ -80,15 +73,6 @@ export component MainWindow inherits Window {
             reject
         }
 
-        // Soft gradient behind the header; the rest of the screen is flat ink.
-        Rectangle {
-            x: 0;
-            y: 0;
-            width: 100%;
-            height: 100%;
-            background: @linear-gradient(180deg, #1A2230 0%, #0E1116 36%, #0E1116 100%);
-        }
-
         // Content inside Android's safe area (status bar / navigation inset).
         Rectangle {
             x: root.safe-area-insets.left;
@@ -106,7 +90,6 @@ export component MainWindow inherits Window {
                 editing-body <=> root.editing-body;
                 editing-id: root.editing-id;
                 save-status: root.save-status;
-                word-count-label: root.word-count-label;
                 unsaved: root.unsaved;
 
                 title-changed(text) => { root.title-changed(text); }
@@ -122,7 +105,6 @@ export component MainWindow inherits Window {
                 height: 100%;
                 notes: root.notes;
                 search-text <=> root.search-text;
-                list-summary: root.list-summary;
                 empty-title: root.empty-title;
                 empty-body: root.empty-body;
                 show-empty: root.show-empty;
@@ -140,7 +122,7 @@ export component MainWindow inherits Window {
             y: 0;
             width: 100%;
             height: 100%;
-            background: #000000B8;
+            background: #000000CC;
 
             scrim-touch := TouchArea {
                 clicked => { root.cancel-delete(); }
@@ -149,70 +131,50 @@ export component MainWindow inherits Window {
             Rectangle {
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                width: min(parent.width - 48px, 340px);
-                height: 236px;
-                border-radius: 26px;
-                background: Theme.card;
+                width: min(parent.width - 48px, 320px);
+                height: 164px;
+                border-radius: 18px;
+                background: Theme.surface;
                 border-width: 1px;
                 border-color: Theme.line;
-                drop-shadow-blur: 32px;
-                drop-shadow-offset-y: 14px;
-                drop-shadow-color: #00000099;
 
                 // Swallow taps that land on the card but not on a button.
                 TouchArea { }
 
-                Rectangle {
-                    x: (parent.width - 48px) / 2;
-                    y: 22px;
-                    width: 48px;
-                    height: 48px;
-                    border-radius: 24px;
-                    background: Theme.danger_soft;
-
-                    TrashGlyph {
-                        x: 12px;
-                        y: 12px;
-                        width: 24px;
-                        height: 24px;
-                        tint: Theme.danger;
-                    }
-                }
-
                 Text {
                     x: 20px;
-                    y: 82px;
+                    y: 22px;
                     width: parent.width - 40px;
-                    height: 28px;
-                    text: "Delete this note?";
+                    height: 26px;
+                    text: "Delete note?";
                     color: Theme.text;
-                    font-size: 20px;
+                    font-size: 19px;
                     font-weight: 700;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
 
                 Text {
-                    x: 28px;
-                    y: 114px;
-                    width: parent.width - 56px;
-                    height: 42px;
-                    text: "This removes the note from this device for good. It can't be undone.";
+                    x: 24px;
+                    y: 52px;
+                    width: parent.width - 48px;
+                    height: 24px;
+                    text: "This can't be undone.";
                     color: Theme.muted;
                     font-size: 14px;
                     horizontal-alignment: center;
-                    wrap: word-wrap;
+                    vertical-alignment: center;
                 }
 
                 Rectangle {
                     x: 20px;
-                    y: 170px;
+                    y: 98px;
                     width: (parent.width - 52px) / 2;
-                    height: 46px;
-                    border-radius: 14px;
-                    background: cancel-touch.pressed ? Theme.card_pressed : Theme.field;
+                    height: 44px;
+                    border-radius: 12px;
+                    background: cancel-touch.pressed ? Theme.surface_pressed : transparent;
                     border-width: 1px;
-                    border-color: cancel-touch.pressed ? Theme.line : Theme.line_soft;
+                    border-color: Theme.line;
 
                     Text {
                         width: 100%;
@@ -232,10 +194,10 @@ export component MainWindow inherits Window {
 
                 Rectangle {
                     x: 32px + (parent.width - 52px) / 2;
-                    y: 170px;
+                    y: 98px;
                     width: (parent.width - 52px) / 2;
-                    height: 46px;
-                    border-radius: 14px;
+                    height: 44px;
+                    border-radius: 12px;
                     background: delete-touch.pressed ? Theme.danger_pressed : Theme.danger;
 
                     Text {

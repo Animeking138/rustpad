@@ -13,7 +13,7 @@ export component SearchGlyph inherits Rectangle {
         width: 11px;
         height: 11px;
         border-radius: 5.5px;
-        border-width: 2px;
+        border-width: 1.8px;
         border-color: root.tint;
         background: transparent;
     }
@@ -26,7 +26,7 @@ export component SearchGlyph inherits Rectangle {
         viewbox-width: 6;
         viewbox-height: 6;
         stroke: root.tint;
-        stroke-width: 2px;
+        stroke-width: 1.8px;
         stroke-line-cap: round;
         fill: transparent;
         MoveTo { x: 0; y: 0; }
@@ -37,12 +37,12 @@ export component SearchGlyph inherits Rectangle {
 // A back chevron used in the editor's top bar.
 export component BackGlyph inherits Path {
     in property <color> tint: Theme.text;
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     viewbox-width: 24;
     viewbox-height: 24;
     stroke: root.tint;
-    stroke-width: 2.4px;
+    stroke-width: 2.2px;
     stroke-line-cap: round;
     stroke-line-join: round;
     fill: transparent;
@@ -52,15 +52,15 @@ export component BackGlyph inherits Path {
     LineTo { x: 15; y: 20; }
 }
 
-// A line-art trash can for the delete button and confirmation dialog.
+// A line-art trash can for the editor delete button.
 export component TrashGlyph inherits Path {
     in property <color> tint: Theme.danger;
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     viewbox-width: 24;
     viewbox-height: 24;
     stroke: root.tint;
-    stroke-width: 2px;
+    stroke-width: 1.9px;
     stroke-line-cap: round;
     stroke-line-join: round;
     fill: transparent;
@@ -88,71 +88,25 @@ export component TrashGlyph inherits Path {
 // A plus sign drawn from two rounded bars.
 export component PlusGlyph inherits Rectangle {
     in property <color> tint: Theme.on_accent;
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     background: transparent;
 
     Rectangle {
         x: (parent.width - 18px) / 2;
-        y: (parent.height - 3px) / 2;
+        y: (parent.height - 2.6px) / 2;
         width: 18px;
-        height: 3px;
-        border-radius: 1.5px;
+        height: 2.6px;
+        border-radius: 1.3px;
         background: root.tint;
     }
 
     Rectangle {
-        x: (parent.width - 3px) / 2;
+        x: (parent.width - 2.6px) / 2;
         y: (parent.height - 18px) / 2;
-        width: 3px;
+        width: 2.6px;
         height: 18px;
-        border-radius: 1.5px;
-        background: root.tint;
-    }
-}
-
-// A small notepad used in the empty state.
-export component NoteGlyph inherits Rectangle {
-    in property <color> tint: Theme.accent;
-    width: 36px;
-    height: 44px;
-    background: transparent;
-
-    Rectangle {
-        x: 4px;
-        y: 2px;
-        width: 28px;
-        height: 40px;
-        border-radius: 7px;
-        border-width: 2.5px;
-        border-color: root.tint;
-        background: transparent;
-    }
-
-    Rectangle {
-        x: 11px;
-        y: 13px;
-        width: 14px;
-        height: 2.5px;
-        border-radius: 1.25px;
-        background: root.tint;
-    }
-
-    Rectangle {
-        x: 11px;
-        y: 21px;
-        width: 14px;
-        height: 2.5px;
-        border-radius: 1.25px;
-        background: root.tint;
-    }
-
-    Rectangle {
-        x: 11px;
-        y: 29px;
-        width: 8px;
-        height: 2.5px;
-        border-radius: 1.25px;
+        border-radius: 1.3px;
         background: root.tint;
     }
 }

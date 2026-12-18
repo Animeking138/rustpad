@@ -83,7 +83,11 @@ impl Notebook {
         match Self::load(path) {
             Ok(notebook) => notebook,
             Err(err) if err.kind() == io::ErrorKind::InvalidData => {
-                let _ = fs::rename(path, path.with_extension("corrupt.json"));
+                let mut backup = path.with_extension("corrupt.json");
+                if backup.exists() {
+                    backup = path.with_extension(format!("corrupt.{}.json", now_millis()));
+                }
+                let _ = fs::rename(path, backup);
                 Self::default()
             }
             Err(_) => Self::default(),

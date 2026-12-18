@@ -30,7 +30,7 @@ jobs:
         run: cargo test -p rustpad-core
 
   apk:
-    name: Debug APK (arm64)
+    name: Beta APK (arm64 release)
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -41,9 +41,6 @@ jobs:
       ANDROID_NDK_VERSION: "30.0.16248370"
       # Keep Skia's heavy C++ build under the runner's memory ceiling.
       CARGO_BUILD_JOBS: "2"
-      # An unstripped debug Slint/Skia library is huge; stripping keeps the
-      # artifact small and installable.
-      CARGO_PROFILE_DEV_STRIP: "symbols"
     steps:
       - name: Free disk space
         run: |
@@ -90,32 +87,54 @@ jobs:
           workspaces: ". -> target"
           shared-key: "ndk-30.0.16248370"
 
-      - name: Build debug APK
+      - name: Build release APK
         working-directory: app
-        run: cargo apk2 build --lib
+        run: cargo apk2 build --lib --release
 
-      - name: Verify and stage APK
+      - name: Sign, verify and stage APK
         run: |
           set -euo pipefail
-          apk="$(find target/debug/apk -maxdepth 1 -name '*.apk' ! -name '*-unaligned.apk' | head -n 1)"
+          bt="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS"
+          apk="$(find target/release/apk -maxdepth 1 -name '*.apk' ! -name '*-unaligned.apk' | head -n 1)"
           if [ -z "$apk" ]; then
-            echo "No installable APK found under target/debug/apk" >&2
+            apk="$(find target/release/apk -maxdepth 1 -name '*.apk' | head -n 1)"
+          fi
+          if [ -z "$apk" ]; then
+            echo "No APK found under target/release/apk" >&2
             exit 1
           fi
-          cp "$apk" rustpad-debug.apk
-          ls -lh rustpad-debug.apk
+          cp "$apk" "$RUNNER_TEMP/raw.apk"
 
-          bt="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS"
+          # Ensure 4-byte zip alignment (and uncompressed .so page alignment)
+          # and a valid signature so the beta release APK installs directly.
+          if ! "$bt/apksigner" verify "$RUNNER_TEMP/raw.apk" >/dev/null 2>&1; then
+            echo "Signing release APK with debug keystore for sideloading..."
+            ks="$HOME/.android/debug.keystore"
+            if [ ! -f "$ks" ]; then
+              mkdir -p "$(dirname "$ks")"
+              keytool -genkeypair -v -keystore "$ks" -storepass android \
+                -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+                -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            fi
+            "$bt/zipalign" -p -f 4 "$RUNNER_TEMP/raw.apk" "$RUNNER_TEMP/aligned.apk"
+            "$bt/apksigner" sign --ks "$ks" --ks-pass pass:android \
+              --key-pass pass:android --ks-key-alias androiddebugkey \
+              --out rustpad-beta.apk "$RUNNER_TEMP/aligned.apk"
+          else
+            cp "$RUNNER_TEMP/raw.apk" rustpad-beta.apk
+          fi
+          ls -lh rustpad-beta.apk
+
           echo "=== manifest ==="
-          "$bt/aapt" dump badging rustpad-debug.apk | grep -E 'package:|sdkVersion:|launchable-activity:|native-code:' || true
+          "$bt/aapt" dump badging rustpad-beta.apk | grep -E 'package:|sdkVersion:|launchable-activity:|native-code:' || true
           echo "=== signature ==="
-          "$bt/apksigner" verify --print-certs rustpad-debug.apk | grep -E 'Verified using|Signer #1 certificate DN' || true
+          "$bt/apksigner" verify --print-certs rustpad-beta.apk
 
-          "$bt/aapt" dump badging rustpad-debug.apk | grep -q 'launchable-activity:' || {
+          "$bt/aapt" dump badging rustpad-beta.apk | grep -q 'launchable-activity:' || {
             echo "APK has no launchable activity" >&2
             exit 1
           }
-          size="$(unzip -l rustpad-debug.apk | awk '/lib\/arm64-v8a\/.*\.so/ {print $1; exit}')"
+          size="$(unzip -l rustpad-beta.apk | awk '/lib\/arm64-v8a\/.*\.so/ {print $1; exit}')"
           echo "arm64-v8a native lib = ${size:-MISSING} bytes"
           if [ -z "$size" ] || [ "$size" -lt 1000000 ]; then
             echo "arm64-v8a native library is missing or truncated" >&2
@@ -123,7 +142,7 @@ jobs:
           fi
 
           echo "=== native lib dynamic checks ==="
-          unzip -p rustpad-debug.apk lib/arm64-v8a/librustpad.so > "$RUNNER_TEMP/librustpad.so"
+          unzip -p rustpad-beta.apk lib/arm64-v8a/librustpad.so > "$RUNNER_TEMP/librustpad.so"
           readelf="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           "$readelf" -d "$RUNNER_TEMP/librustpad.so" | grep NEEDED || true
           "$readelf" -lW "$RUNNER_TEMP/librustpad.so" | awk '/LOAD/ {print $1, $NF}' || true
@@ -133,13 +152,13 @@ jobs:
             echo "$bad_syms" >&2
             exit 1
           fi
-          rm -f "$RUNNER_TEMP/librustpad.so"
+          rm -f "$RUNNER_TEMP/librustpad.so" "$RUNNER_TEMP/raw.apk" "$RUNNER_TEMP/aligned.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: rustpad-debug-apk
+          name: rustpad-beta-apk
           path: |
-            rustpad-debug.apk
+            rustpad-beta.apk
             Cargo.lock
           if-no-files-found: error
           retention-days: 30

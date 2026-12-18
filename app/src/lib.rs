@@ -4,7 +4,7 @@
 //! persistence live here and in `rustpad-core`; the only platform-specific
 //! code is the small `android_main` entry point at the bottom of this file.
 
-use rustpad_core::{format_relative_time, now_millis, word_count_label, Notebook};
+use rustpad_core::{format_relative_time, now_millis, Notebook};
 use slint::{ModelRc, VecModel};
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -100,14 +100,6 @@ fn status_text(saved: bool, editor_open: bool, current_id: u64) -> &'static str 
     }
 }
 
-fn count_label(count: usize, singular: &str, plural: &str) -> String {
-    if count == 1 {
-        format!("1 {singular}")
-    } else {
-        format!("{count} {plural}")
-    }
-}
-
 /// Notes data location:
 /// - Android: a folder inside the app's private internal data directory.
 /// - Desktop: `RUSTPAD_DATA_DIR`, else XDG data dir, else `~/.local/share`.
@@ -137,11 +129,9 @@ fn data_file_path(android_data_dir: Option<PathBuf>) -> PathBuf {
     std::env::temp_dir().join("rustpad").join("notes.json")
 }
 
-/// Rebuild the list model and its surrounding labels from the notebook and
-/// current search query.
+/// Rebuild the list model and empty state copy from the notebook and search query.
 fn apply_list(ui: &MainWindow, state: &AppState) {
     let now = now_millis();
-    let total = state.notebook.len();
     let query = state.query.trim();
     let matches = state.notebook.search(query);
     let shown = matches.len();
@@ -158,33 +148,20 @@ fn apply_list(ui: &MainWindow, state: &AppState) {
     ui.set_notes(ModelRc::new(VecModel::from(items)));
     ui.set_show_empty(shown == 0);
 
-    let summary = if total == 0 {
-        "Everything stays on this device".to_string()
-    } else if query.is_empty() {
-        format!("{} · saved offline", count_label(total, "note", "notes"))
-    } else {
-        format!("{shown} of {}", count_label(total, "note", "notes"))
-    };
-    ui.set_list_summary(summary.into());
-
     if shown == 0 {
         if query.is_empty() {
-            ui.set_empty_title("No notes yet".into());
-            ui.set_empty_body("Tap the + button to capture your first thought.".into());
+            ui.set_empty_title("No notes".into());
+            ui.set_empty_body("Tap + to start writing.".into());
         } else {
             let shown_query: String = query.chars().take(40).collect();
-            ui.set_empty_title("Nothing found".into());
-            ui.set_empty_body(
-                format!("No notes match \"{shown_query}\". Try a different word.").into(),
-            );
+            ui.set_empty_title("No matches".into());
+            ui.set_empty_body(format!("Nothing matches \"{shown_query}\".").into());
         }
     }
 }
 
 fn apply_editor_meta(ui: &MainWindow, state: &AppState) {
-    let words = state.editor_body.split_whitespace().count();
     ui.set_editing_id(state.current_id as i32);
-    ui.set_word_count_label(count_label(words, "word", "words").into());
 
     if state.dirty {
         ui.set_save_status("Saving…".into());
@@ -213,15 +190,16 @@ fn connect_callbacks(ui: &MainWindow, state: &SharedState) {
             st.current_id = 0;
             st.editor_title.clear();
             st.editor_body.clear();
+            let dirty = st.dirty;
+            let status = status_text(!dirty, true, 0);
             drop(st);
 
             ui.set_search_text("".into());
             ui.set_editing_id(0);
             ui.set_editing_title("".into());
             ui.set_editing_body("".into());
-            ui.set_word_count_label("0 words".into());
-            ui.set_save_status("New note".into());
-            ui.set_unsaved(false);
+            ui.set_save_status(status.into());
+            ui.set_unsaved(dirty);
             ui.set_show_delete_confirm(false);
             ui.set_editor_open(true);
         }
@@ -245,16 +223,15 @@ fn connect_callbacks(ui: &MainWindow, state: &SharedState) {
             st.editor_title = note.title.clone();
             st.editor_body = note.body.clone();
             st.editor_open = true;
-
-            let words = word_count_label(&note.body);
+            let dirty = st.dirty;
+            let status = status_text(!dirty, true, note.id);
             drop(st);
 
             ui.set_editing_id(note.id as i32);
             ui.set_editing_title(note.title.into());
             ui.set_editing_body(note.body.into());
-            ui.set_word_count_label(words.into());
-            ui.set_save_status("Saved".into());
-            ui.set_unsaved(false);
+            ui.set_save_status(status.into());
+            ui.set_unsaved(dirty);
             ui.set_show_delete_confirm(false);
             ui.set_editor_open(true);
         }
@@ -390,7 +367,6 @@ fn connect_callbacks(ui: &MainWindow, state: &SharedState) {
             ui.set_editing_id(0);
             ui.set_editing_title("".into());
             ui.set_editing_body("".into());
-            ui.set_word_count_label("0 words".into());
             ui.set_unsaved(!saved);
             ui.set_save_status(status.into());
         }

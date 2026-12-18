@@ -17,9 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "app" / "android-res"
 
-AMBER = (0xF2, 0xB3, 0x5D)
-INK = (0x10, 0x14, 0x1C)
-CREAM = (0xF4, 0xF0, 0xE6)
+BG = (0x00, 0x00, 0x00)
+ORANGE = (0xFF, 0x7A, 0x1A)
 
 DENSITIES = {
     "mdpi": 48,
@@ -57,24 +56,24 @@ def on_capsule(x: float, y: float, x0: float, y0: float, x1: float, y1: float, r
 
 
 def sample(u: float, v: float) -> tuple[int, int, int, int]:
-    # Rounded amber tile.
+    # Rounded AMOLED black tile.
     if not inside_rounded_rect(u, v, 0.0, 0.0, 1.0, 1.0, 0.225):
         return (0, 0, 0, 0)
 
-    color = AMBER
+    color = BG
 
-    # Ink note sheet with rounded corners.
+    # Orange note sheet with rounded corners.
     if inside_rounded_rect(u, v, 0.27, 0.20, 0.73, 0.80, 0.065):
-        color = INK
+        color = ORANGE
 
-    # Dog-ear cut in the top-right corner (amber shows through).
+    # Dog-ear cut in the top-right corner (black shows through).
     if inside_triangle(u, v, 0.595, 0.20, 0.73, 0.20, 0.73, 0.345):
-        color = AMBER
+        color = BG
 
-    # Three cream ruled lines.
+    # Three black ruled lines.
     for y, x_end in ((0.425, 0.61), (0.525, 0.665), (0.625, 0.575)):
         if on_capsule(u, v, 0.365, y, x_end, y, 0.0235):
-            color = CREAM
+            color = BG
 
     return (*color, 255)
 

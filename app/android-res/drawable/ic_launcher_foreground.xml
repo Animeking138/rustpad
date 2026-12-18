@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive icon foreground: an ink note sheet with a dog-ear and cream
-     ruled lines on the amber background colour. Kept inside the central
-     safe zone so launcher masks never clip it. -->
+<!-- Adaptive icon foreground: minimal orange note sheet with black dog-ear and
+     ruled lines on an AMOLED black background. Kept inside the central safe
+     zone so launcher masks never clip it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -9,27 +9,27 @@
     android:viewportHeight="108">
 
     <path
-        android:fillColor="#10141C"
+        android:fillColor="#FF7A1A"
         android:pathData="M40,26 H68 A8,8 0 0 1 76,34 V74 A8,8 0 0 1 68,82 H40 A8,8 0 0 1 32,74 V34 A8,8 0 0 1 40,26 Z" />
 
     <path
-        android:fillColor="#F2B35D"
+        android:fillColor="#000000"
         android:pathData="M62,26 H68 A8,8 0 0 1 76,34 V42 Z" />
 
     <path
-        android:strokeColor="#F4F0E6"
+        android:strokeColor="#000000"
         android:strokeWidth="4"
         android:strokeLineCap="round"
         android:pathData="M41,46 H61" />
 
     <path
-        android:strokeColor="#F4F0E6"
+        android:strokeColor="#000000"
         android:strokeWidth="4"
         android:strokeLineCap="round"
         android:pathData="M41,57 H67" />
 
     <path
-        android:strokeColor="#F4F0E6"
+        android:strokeColor="#000000"
         android:strokeWidth="4"
         android:strokeLineCap="round"
         android:pathData="M41,68 H57" />

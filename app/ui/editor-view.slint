@@ -2,15 +2,12 @@ import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { BackGlyph, TrashGlyph } from "icons.slint";
 
-// Full-screen note editor: top bar, title field, word count, and a custom
-// multiline paper editor built on TextInput + ScrollView so it matches the
-// app's palette. The custom editor also keeps the caret scrolled into view.
+// Full-screen minimal editor directly on AMOLED black.
 export component EditorView inherits Rectangle {
     in-out property <string> editing-title;
     in-out property <string> editing-body;
     in property <int> editing-id: 0;
     in property <string> save-status: "Saved";
-    in property <string> word-count-label: "0 words";
     in property <bool> unsaved: false;
 
     callback title-changed(string);
@@ -23,21 +20,17 @@ export component EditorView inherits Rectangle {
     // ---- Top bar ------------------------------------------------------------
 
     Rectangle {
-        x: 12px;
-        y: 8px;
+        x: 8px;
+        y: 6px;
         width: 44px;
         height: 44px;
-        border-radius: 22px;
-        background: back-touch.pressed ? Theme.card_pressed : Theme.card;
-        border-width: 1px;
-        border-color: Theme.line_soft;
-        animate background { duration: 100ms; }
+        border-radius: 12px;
+        background: back-touch.pressed ? Theme.surface_pressed : transparent;
+        animate background { duration: 90ms; }
 
         BackGlyph {
-            x: 10px;
+            x: 11px;
             y: 11px;
-            width: 22px;
-            height: 22px;
             tint: Theme.text;
         }
 
@@ -47,37 +40,32 @@ export component EditorView inherits Rectangle {
     }
 
     Text {
-        x: 70px;
-        y: 14px;
-        width: parent.width - 140px;
+        x: 64px;
+        y: 12px;
+        width: parent.width - 128px;
         height: 32px;
         text: root.save-status;
         color: root.unsaved ? Theme.accent : Theme.muted;
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 500;
         horizontal-alignment: center;
         vertical-alignment: center;
         overflow: elide;
     }
 
     if root.editing-id != 0 : Rectangle {
-        x: parent.width - 56px;
-        y: 8px;
+        x: parent.width - 52px;
+        y: 6px;
         width: 44px;
         height: 44px;
-        border-radius: 22px;
-        background: del-touch.pressed ? Theme.danger_soft : Theme.card;
-        border-width: 1px;
-        border-color: del-touch.pressed ? Theme.danger : Theme.line_soft;
-        animate background { duration: 100ms; }
-        animate border-color { duration: 100ms; }
+        border-radius: 12px;
+        background: del-touch.pressed ? Theme.surface_pressed : transparent;
+        animate background { duration: 90ms; }
 
         TrashGlyph {
             x: 11px;
             y: 11px;
-            width: 22px;
-            height: 22px;
-            tint: Theme.danger;
+            tint: del-touch.pressed ? Theme.danger_pressed : Theme.danger;
         }
 
         del-touch := TouchArea {
@@ -87,7 +75,7 @@ export component EditorView inherits Rectangle {
 
     Rectangle {
         x: 20px;
-        y: 63px;
+        y: 56px;
         width: parent.width - 40px;
         height: 1px;
         background: Theme.line_soft;
@@ -96,13 +84,13 @@ export component EditorView inherits Rectangle {
     // ---- Title --------------------------------------------------------------
 
     title-input := TextInput {
-        x: 22px;
-        y: 76px;
-        width: parent.width - 44px;
-        height: 52px;
+        x: 20px;
+        y: 66px;
+        width: parent.width - 40px;
+        height: 46px;
         text <=> root.editing-title;
         color: Theme.text;
-        font-size: 26px;
+        font-size: 24px;
         font-weight: 700;
         vertical-alignment: center;
         single-line: true;
@@ -112,105 +100,69 @@ export component EditorView inherits Rectangle {
     }
 
     Text {
-        x: 22px;
-        y: 76px;
-        width: parent.width - 44px;
-        height: 52px;
+        x: 20px;
+        y: 66px;
+        width: parent.width - 40px;
+        height: 46px;
         text: "Title";
         color: Theme.faint;
-        font-size: 26px;
+        font-size: 24px;
         font-weight: 700;
         vertical-alignment: center;
         visible: root.editing-title == "" && title-input.preedit-text == "";
     }
 
-    Text {
-        x: 24px;
-        y: 134px;
-        height: 22px;
-        text: root.word-count-label;
-        color: Theme.muted;
-        font-size: 13px;
-        vertical-alignment: center;
-    }
+    // ---- Body ---------------------------------------------------------------
 
-    Text {
-        x: parent.width - 144px;
-        y: 134px;
-        width: 120px;
-        height: 22px;
-        text: "ON-DEVICE";
-        color: Theme.faint;
-        font-size: 11px;
-        font-weight: 700;
-        horizontal-alignment: right;
-        vertical-alignment: center;
-    }
-
-    // ---- Paper body ---------------------------------------------------------
-
-    Rectangle {
+    body-scroll := ScrollView {
         x: 20px;
-        y: 162px;
+        y: 120px;
         width: parent.width - 40px;
-        height: max(120px, parent.height - 182px);
-        border-radius: 20px;
-        background: Theme.paper;
-        border-width: 1px;
-        border-color: input.has-focus ? #4A3C26 : Theme.line_soft;
-        clip: true;
-        animate border-color { duration: 140ms; }
+        height: max(80px, parent.height - 136px);
+        content-width: self.visible-width;
+        content-height: max(self.visible-height, input.preferred-height);
 
-        body-scroll := ScrollView {
-            x: 18px;
-            y: 14px;
-            width: parent.width - 36px;
-            height: parent.height - 28px;
-            content-width: self.visible-width;
-            content-height: max(self.visible-height, input.preferred-height);
+        input := TextInput {
+            width: body-scroll.visible-width;
+            text <=> root.editing-body;
+            color: Theme.text;
+            font-size: 16px;
+            single-line: false;
+            wrap: word-wrap;
+            page-height: body-scroll.visible-height;
+            selection-background-color: Theme.accent;
+            selection-foreground-color: Theme.on_accent;
 
-            input := TextInput {
-                width: body-scroll.visible-width;
-                text <=> root.editing-body;
-                color: Theme.text;
-                font-size: 17px;
-                single-line: false;
-                wrap: word-wrap;
-                page-height: body-scroll.visible-height;
-                selection-background-color: Theme.accent;
-                selection-foreground-color: Theme.on_accent;
-
-                cursor-position-changed(cpos) => {
-                    if (cpos.y + body-scroll.content-y < 0px) {
-                        body-scroll.content-y = min(
-                            0px,
-                            max(body-scroll.visible-height - self.height, -cpos.y),
-                        );
-                    } else if (cpos.y + body-scroll.content-y > body-scroll.visible-height - 24px) {
-                        body-scroll.content-y = min(
-                            0px,
-                            max(
-                                body-scroll.visible-height - self.height,
-                                body-scroll.visible-height - cpos.y - 24px,
-                            ),
-                        );
-                    }
+            cursor-position-changed(cpos) => {
+                if (cpos.y + body-scroll.content-y < 0px) {
+                    body-scroll.content-y = min(
+                        0px,
+                        max(body-scroll.visible-height - self.height, -cpos.y),
+                    );
+                } else if (cpos.y + body-scroll.content-y > body-scroll.visible-height - 24px) {
+                    body-scroll.content-y = min(
+                        0px,
+                        max(
+                            body-scroll.visible-height - self.height,
+                            body-scroll.visible-height - cpos.y - 24px,
+                        ),
+                    );
                 }
-
-                edited => { root.body-changed(self.text); }
             }
-        }
 
-        Text {
-            x: 18px;
-            y: 14px;
-            width: parent.width - 36px;
-            height: 26px;
-            text: "Start writing…";
-            color: Theme.faint;
-            font-size: 17px;
-            vertical-alignment: center;
-            visible: root.editing-body == "" && input.preedit-text == "";
+            edited => { root.body-changed(self.text); }
         }
+    }
+
+    Text {
+        x: 20px;
+        y: 120px;
+        width: parent.width - 40px;
+        height: 24px;
+        text: "Write…";
+        color: Theme.faint;
+        font-size: 16px;
+        vertical-alignment: center;
+        visible: root.editing-body == "" && input.preedit-text == "";
     }
 }
