@@ -36,7 +36,9 @@ jobs:
     env:
       ANDROID_API: "34"
       ANDROID_BUILD_TOOLS: "34.0.0"
-      ANDROID_NDK_VERSION: "27.0.12077973"
+      # Slint's prebuilt Skia binaries are built against NDK r30's libc++;
+      # an older NDK leaves undefined std::__ndk1 symbols that fail dlopen.
+      ANDROID_NDK_VERSION: "30.0.16248370"
       # Keep Skia's heavy C++ build under the runner's memory ceiling.
       CARGO_BUILD_JOBS: "2"
       # An unstripped debug Slint/Skia library is huge; stripping keeps the
@@ -86,6 +88,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
+          shared-key: "ndk-30.0.16248370"
 
       - name: Build debug APK
         working-directory: app
@@ -118,6 +121,19 @@ jobs:
             echo "arm64-v8a native library is missing or truncated" >&2
             exit 1
           fi
+
+          echo "=== native lib dynamic checks ==="
+          unzip -p rustpad-debug.apk lib/arm64-v8a/librustpad.so > "$RUNNER_TEMP/librustpad.so"
+          readelf="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          "$readelf" -d "$RUNNER_TEMP/librustpad.so" | grep NEEDED || true
+          "$readelf" -lW "$RUNNER_TEMP/librustpad.so" | awk '/LOAD/ {print $1, $NF}' || true
+          bad_syms="$("$readelf" --dyn-syms -W "$RUNNER_TEMP/librustpad.so" | awk '$7 == "UND" && ($8 ~ /^_ZNSt6__ndk1/ || $8 ~ /^_ZNKSt6__ndk1/ || $8 ~ /^_ZSt/) {print $8}')"
+          if [ -n "$bad_syms" ]; then
+            echo "Unresolved libc++ symbols in librustpad.so (NDK ABI mismatch):" >&2
+            echo "$bad_syms" >&2
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/librustpad.so"
 
       - uses: actions/upload-artifact@v4
         with:

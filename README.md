@@ -140,7 +140,8 @@ Prerequisites:
 - Rust stable with the `aarch64-linux-android` target (`rustup target add aarch64-linux-android`)
 - JDK 17
 - Android SDK with platform `android-34`, build-tools `34.0.0`, platform-tools,
-  and NDK `27.0.12077973`
+  and NDK `30.0.16248370` (r30 — required to match Slint's prebuilt Skia
+  `libc++` ABI)
 - `cargo-apk2` (`cargo install cargo-apk2 --locked`)
 - `ANDROID_HOME` and `ANDROID_NDK_ROOT` pointing at the SDK and NDK
 
