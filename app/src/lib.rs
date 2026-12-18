@@ -140,7 +140,6 @@ fn apply_language(ui: &MainWindow, lang: Language) {
     match lang {
         Language::En => {
             ui.set_header_title("Notes".into());
-            ui.set_lang_toggle_label("ع".into());
             ui.set_search_placeholder("Search".into());
             ui.set_title_placeholder("Title".into());
             ui.set_body_placeholder("Write…".into());
@@ -151,7 +150,6 @@ fn apply_language(ui: &MainWindow, lang: Language) {
         }
         Language::Ar => {
             ui.set_header_title("ملاحظات".into());
-            ui.set_lang_toggle_label("EN".into());
             ui.set_search_placeholder("بحث".into());
             ui.set_title_placeholder("العنوان".into());
             ui.set_body_placeholder("اكتب…".into());
@@ -259,35 +257,6 @@ fn apply_editor_meta(ui: &MainWindow, state: &AppState) {
 
 fn connect_callbacks(ui: &MainWindow, state: &SharedState) {
     let ui_weak = ui.as_weak();
-
-    // ---- Language toggle ----------------------------------------------------
-
-    ui.on_toggle_language({
-        let state = state.clone();
-        let ui_weak = ui_weak.clone();
-        move || {
-            let Some(ui) = ui_weak.upgrade() else {
-                return;
-            };
-            let mut st = state.borrow_mut();
-            let lang = st.lang.toggle();
-            st.lang = lang;
-            st.notebook.set_language(lang);
-            st.dirty = true;
-            let saved = st.flush();
-            let status = status_text(lang, saved, st.editor_open, st.current_id);
-            let title_rtl = field_is_rtl(&st.editor_title, lang);
-            let body_rtl = field_is_rtl(&st.editor_body, lang);
-            apply_language(&ui, lang);
-            apply_list(&ui, &st);
-            drop(st);
-
-            ui.set_editing_title_rtl(title_rtl);
-            ui.set_editing_body_rtl(body_rtl);
-            ui.set_unsaved(!saved);
-            ui.set_save_status(status.into());
-        }
-    });
 
     // ---- List screen --------------------------------------------------------
 

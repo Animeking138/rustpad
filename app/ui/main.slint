@@ -31,7 +31,6 @@ export component MainWindow inherits Window {
     in-out property <bool> editing-title-rtl: false;
     in-out property <bool> editing-body-rtl: false;
     in-out property <string> header-title: "Notes";
-    in-out property <string> lang-toggle-label: "ع";
     in-out property <string> search-placeholder: "Search";
     in-out property <string> title-placeholder: "Title";
     in-out property <string> body-placeholder: "Write…";
@@ -59,7 +58,6 @@ export component MainWindow inherits Window {
     callback request-delete();
     callback cancel-delete();
     callback delete-confirmed();
-    callback toggle-language();
 
     // Debounced autosave: edits mark `unsaved`; once typing pauses, Rust
     // writes the notebook atomically and clears the flag.
@@ -132,7 +130,6 @@ export component MainWindow inherits Window {
                 rtl: root.rtl;
                 search-rtl: root.search-rtl;
                 header-title: root.header-title;
-                lang-toggle-label: root.lang-toggle-label;
                 search-placeholder: root.search-placeholder;
                 empty-title: root.empty-title;
                 empty-body: root.empty-body;
@@ -141,7 +138,6 @@ export component MainWindow inherits Window {
                 open-note(id) => { root.open-note(id); }
                 new-note => { root.new-note(); }
                 search-changed(text) => { root.search-changed(text); }
-                toggle-language => { root.toggle-language(); }
             }
         }
 

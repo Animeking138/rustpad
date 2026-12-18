@@ -30,14 +30,6 @@ impl Language {
         }
     }
 
-    /// Flip between English and Arabic.
-    pub fn toggle(self) -> Self {
-        match self {
-            Self::En => Self::Ar,
-            Self::Ar => Self::En,
-        }
-    }
-
     pub fn is_rtl(self) -> bool {
         matches!(self, Self::Ar)
     }
@@ -547,15 +539,13 @@ mod tests {
     }
 
     #[test]
-    fn language_locale_detection_and_toggle() {
+    fn language_locale_detection() {
         assert_eq!(Language::from_locale("ar"), Language::Ar);
         assert_eq!(Language::from_locale("ar-SA"), Language::Ar);
         assert_eq!(Language::from_locale("ar_EG"), Language::Ar);
         assert_eq!(Language::from_locale(" AR-MA "), Language::Ar);
         assert_eq!(Language::from_locale("en-US"), Language::En);
         assert_eq!(Language::from_locale(""), Language::En);
-        assert_eq!(Language::En.toggle(), Language::Ar);
-        assert_eq!(Language::Ar.toggle(), Language::En);
         assert!(Language::Ar.is_rtl());
         assert!(!Language::En.is_rtl());
     }

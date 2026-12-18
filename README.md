@@ -10,10 +10,9 @@ you type, with a visual saved state in the editor.
 
 ## Features
 
-- **Full Arabic & English support** — auto-detects the phone language, includes
-  a minimal `ع` / `EN` toggle in the header (saved on-device), mirrors the UI
-  for RTL, auto-aligns Arabic and English notes separately, and bundles
-  `Noto Sans Arabic` (Regular & Bold) so Arabic always renders cleanly.
+- **Full Arabic & English support** — auto-detects the phone language,
+  mirrors the UI for RTL, auto-aligns Arabic and English notes separately, and
+  bundles `Noto Sans Arabic` (Regular & Bold) so Arabic always renders cleanly.
 - **Minimal notes list** with title, one-line preview and a relative "edited" time.
 - **Instant search** across titles and bodies (case-insensitive).
 - **Distraction-free editor** directly on AMOLED black — title, multiline body,
