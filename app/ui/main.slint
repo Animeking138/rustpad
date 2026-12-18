@@ -13,8 +13,10 @@ export component MainWindow inherits Window {
 
     // Keep the standard widgets we use (ScrollView's scrollbars) in our dark
     // palette, regardless of the phone's system theme.
-    Palette.color-scheme: dark;
-    Palette.accent-color: Theme.accent;
+    init => {
+        Palette.color-scheme = ColorScheme.dark;
+        Palette.accent-color = Theme.accent;
+    }
 
     // ---- State owned by Rust, rendered by the views -------------------------
 
