@@ -87,6 +87,20 @@ jobs:
           workspaces: ". -> target"
           shared-key: "ndk-30.0.16248370"
 
+      - name: Prepare debug keystore for beta release signing
+        run: |
+          ks="$HOME/.android/debug.keystore"
+          if [ ! -f "$ks" ]; then
+            mkdir -p "$(dirname "$ks")"
+            keytool -genkeypair -v -keystore "$ks" -storepass android \
+              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          {
+            echo "CARGO_APK_RELEASE_KEYSTORE=$ks"
+            echo "CARGO_APK_RELEASE_KEYSTORE_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+
       - name: Build release APK
         working-directory: app
         run: cargo apk2 build --lib --release
