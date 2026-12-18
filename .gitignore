@@ -1,0 +1,6 @@
+/target
+**/*.rs.bk
+.DS_Store
+local.properties
+app/kotlin/
+app/java/

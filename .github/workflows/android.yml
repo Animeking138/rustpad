@@ -1,0 +1,129 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  core:
+    name: Core tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Test notebook logic and persistence
+        run: cargo test -p rustpad-core
+
+  apk:
+    name: Debug APK (arm64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      ANDROID_API: "34"
+      ANDROID_BUILD_TOOLS: "34.0.0"
+      ANDROID_NDK_VERSION: "27.0.12077973"
+      # Keep Skia's heavy C++ build under the runner's memory ceiling.
+      CARGO_BUILD_JOBS: "2"
+      # An unstripped debug Slint/Skia library is huge; stripping keeps the
+      # artifact small and installable.
+      CARGO_PROFILE_DEV_STRIP: "symbols"
+    steps:
+      - name: Free disk space
+        run: |
+          echo "before:"; df -h / | tail -1
+          # ~25 GB of preinstalled toolchains this job never touches.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell /usr/share/swift || true
+          echo "after:"; df -h / | tail -1
+
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # `packages: ""` prevents setup-android from running its own package
+      # install before the SDK root exists.
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ""
+
+      - name: Install Android platform, build-tools and NDK
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-$ANDROID_API" \
+            "build-tools;$ANDROID_BUILD_TOOLS" \
+            "ndk;$ANDROID_NDK_VERSION"
+          {
+            echo "ANDROID_SDK_ROOT=$ANDROID_HOME"
+            echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+            echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+          } >> "$GITHUB_ENV"
+
+      - name: Install cargo-apk2
+        run: cargo install cargo-apk2 --locked
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Build debug APK
+        working-directory: app
+        run: cargo apk2 build --lib
+
+      - name: Verify and stage APK
+        run: |
+          set -euo pipefail
+          apk="$(find target/debug/apk -maxdepth 1 -name '*.apk' ! -name '*-unaligned.apk' | head -n 1)"
+          if [ -z "$apk" ]; then
+            echo "No installable APK found under target/debug/apk" >&2
+            exit 1
+          fi
+          cp "$apk" rustpad-debug.apk
+          ls -lh rustpad-debug.apk
+
+          bt="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS"
+          echo "=== manifest ==="
+          "$bt/aapt" dump badging rustpad-debug.apk | grep -E 'package:|sdkVersion:|launchable-activity:|native-code:' || true
+          echo "=== signature ==="
+          "$bt/apksigner" verify --print-certs rustpad-debug.apk | grep -E 'Verified using|Signer #1 certificate DN' || true
+
+          "$bt/aapt" dump badging rustpad-debug.apk | grep -q 'launchable-activity:' || {
+            echo "APK has no launchable activity" >&2
+            exit 1
+          }
+          size="$(unzip -l rustpad-debug.apk | awk '/lib\/arm64-v8a\/.*\.so/ {print $1; exit}')"
+          echo "arm64-v8a native lib = ${size:-MISSING} bytes"
+          if [ -z "$size" ] || [ "$size" -lt 1000000 ]; then
+            echo "arm64-v8a native library is missing or truncated" >&2
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustpad-debug-apk
+          path: |
+            rustpad-debug.apk
+            Cargo.lock
+          if-no-files-found: error
+          retention-days: 30

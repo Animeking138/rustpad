@@ -1,0 +1,25 @@
+[workspace]
+members = ["core", "app"]
+# `cargo apk2 build` from `app/` (as CI does) selects the app crate, and the
+# app's [package.metadata.android] pins the Android target.
+default-members = ["app"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace.dependencies]
+rustpad-core = { path = "core", package = "rustpad-core" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+# Keep dependency compilation light: Slint + Skia is a large C++/Rust graph and
+# overloads CI runners when dev dependencies are optimized.
+[profile.dev]
+opt-level = 0

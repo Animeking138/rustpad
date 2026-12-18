@@ -1,0 +1,216 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { BackGlyph, TrashGlyph } from "icons.slint";
+
+// Full-screen note editor: top bar, title field, word count, and a custom
+// multiline paper editor built on TextInput + ScrollView so it matches the
+// app's palette. The custom editor also keeps the caret scrolled into view.
+export component EditorView inherits Rectangle {
+    in-out property <string> editing-title;
+    in-out property <string> editing-body;
+    in property <int> editing-id: 0;
+    in property <string> save-status: "Saved";
+    in property <string> word-count-label: "0 words";
+    in property <bool> unsaved: false;
+
+    callback title-changed(string);
+    callback body-changed(string);
+    callback close-editor();
+    callback request-delete();
+
+    background: transparent;
+
+    // ---- Top bar ------------------------------------------------------------
+
+    Rectangle {
+        x: 12px;
+        y: 8px;
+        width: 44px;
+        height: 44px;
+        border-radius: 22px;
+        background: back-touch.pressed ? Theme.card_pressed : Theme.card;
+        border-width: 1px;
+        border-color: Theme.line_soft;
+        animate background { duration: 100ms; }
+
+        BackGlyph {
+            x: 10px;
+            y: 11px;
+            width: 22px;
+            height: 22px;
+            tint: Theme.text;
+        }
+
+        back-touch := TouchArea {
+            clicked => { root.close-editor(); }
+        }
+    }
+
+    Text {
+        x: 70px;
+        y: 14px;
+        width: parent.width - 140px;
+        height: 32px;
+        text: root.save-status;
+        color: root.unsaved ? Theme.accent : Theme.muted;
+        font-size: 12px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    if root.editing-id != 0 : Rectangle {
+        x: parent.width - 56px;
+        y: 8px;
+        width: 44px;
+        height: 44px;
+        border-radius: 22px;
+        background: del-touch.pressed ? Theme.danger_soft : Theme.card;
+        border-width: 1px;
+        border-color: del-touch.pressed ? Theme.danger : Theme.line_soft;
+        animate background { duration: 100ms; }
+        animate border-color { duration: 100ms; }
+
+        TrashGlyph {
+            x: 11px;
+            y: 11px;
+            width: 22px;
+            height: 22px;
+            tint: Theme.danger;
+        }
+
+        del-touch := TouchArea {
+            clicked => { root.request-delete(); }
+        }
+    }
+
+    Rectangle {
+        x: 20px;
+        y: 63px;
+        width: parent.width - 40px;
+        height: 1px;
+        background: Theme.line_soft;
+    }
+
+    // ---- Title --------------------------------------------------------------
+
+    title-input := TextInput {
+        x: 22px;
+        y: 76px;
+        width: parent.width - 44px;
+        height: 52px;
+        text <=> root.editing-title;
+        color: Theme.text;
+        font-size: 26px;
+        font-weight: 700;
+        vertical-alignment: center;
+        single-line: true;
+        selection-background-color: Theme.accent;
+        selection-foreground-color: Theme.on_accent;
+        edited => { root.title-changed(self.text); }
+    }
+
+    Text {
+        x: 22px;
+        y: 76px;
+        width: parent.width - 44px;
+        height: 52px;
+        text: "Title";
+        color: Theme.faint;
+        font-size: 26px;
+        font-weight: 700;
+        vertical-alignment: center;
+        visible: root.editing-title == "" && title-input.preedit-text == "";
+    }
+
+    Text {
+        x: 24px;
+        y: 134px;
+        height: 22px;
+        text: root.word-count-label;
+        color: Theme.muted;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+
+    Text {
+        x: parent.width - 144px;
+        y: 134px;
+        width: 120px;
+        height: 22px;
+        text: "ON-DEVICE";
+        color: Theme.faint;
+        font-size: 11px;
+        font-weight: 700;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+
+    // ---- Paper body ---------------------------------------------------------
+
+    Rectangle {
+        x: 20px;
+        y: 162px;
+        width: parent.width - 40px;
+        height: max(120px, parent.height - 182px);
+        border-radius: 20px;
+        background: Theme.paper;
+        border-width: 1px;
+        border-color: input.has-focus ? #4A3C26 : Theme.line_soft;
+        clip: true;
+        animate border-color { duration: 140ms; }
+
+        body-scroll := ScrollView {
+            x: 18px;
+            y: 14px;
+            width: parent.width - 36px;
+            height: parent.height - 28px;
+            content-width: self.visible-width;
+            content-height: max(self.visible-height, input.preferred-height);
+
+            input := TextInput {
+                width: body-scroll.visible-width;
+                text <=> root.editing-body;
+                color: Theme.text;
+                font-size: 17px;
+                single-line: false;
+                wrap: word-wrap;
+                page-height: body-scroll.visible-height;
+                selection-background-color: Theme.accent;
+                selection-foreground-color: Theme.on_accent;
+
+                cursor-position-changed(cpos) => {
+                    if (cpos.y + body-scroll.content-y < 0px) {
+                        body-scroll.content-y = min(
+                            0px,
+                            max(body-scroll.visible-height - self.height, -cpos.y),
+                        );
+                    } else if (cpos.y + body-scroll.content-y > body-scroll.visible-height - 24px) {
+                        body-scroll.content-y = min(
+                            0px,
+                            max(
+                                body-scroll.visible-height - self.height,
+                                body-scroll.visible-height - cpos.y - 24px,
+                            ),
+                        );
+                    }
+                }
+
+                edited => { root.body-changed(self.text); }
+            }
+        }
+
+        Text {
+            x: 18px;
+            y: 14px;
+            width: parent.width - 36px;
+            height: 26px;
+            text: "Start writing…";
+            color: Theme.faint;
+            font-size: 17px;
+            vertical-alignment: center;
+            visible: root.editing-body == "" && input.preedit-text == "";
+        }
+    }
+}

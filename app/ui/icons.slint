@@ -1,0 +1,158 @@
+import { Theme } from "theme.slint";
+
+// A magnifying glass: ring + handle.
+export component SearchGlyph inherits Rectangle {
+    in property <color> tint: Theme.muted;
+    width: 18px;
+    height: 18px;
+    background: transparent;
+
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: 11px;
+        height: 11px;
+        border-radius: 5.5px;
+        border-width: 2px;
+        border-color: root.tint;
+        background: transparent;
+    }
+
+    Path {
+        x: 10.5px;
+        y: 10.5px;
+        width: 6px;
+        height: 6px;
+        viewbox-width: 6;
+        viewbox-height: 6;
+        stroke: root.tint;
+        stroke-width: 2px;
+        stroke-line-cap: round;
+        fill: transparent;
+        MoveTo { x: 0; y: 0; }
+        LineTo { x: 6; y: 6; }
+    }
+}
+
+// A back chevron used in the editor's top bar.
+export component BackGlyph inherits Path {
+    in property <color> tint: Theme.text;
+    width: 24px;
+    height: 24px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: root.tint;
+    stroke-width: 2.4px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+
+    MoveTo { x: 15; y: 4; }
+    LineTo { x: 7; y: 12; }
+    LineTo { x: 15; y: 20; }
+}
+
+// A line-art trash can for the delete button and confirmation dialog.
+export component TrashGlyph inherits Path {
+    in property <color> tint: Theme.danger;
+    width: 24px;
+    height: 24px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: root.tint;
+    stroke-width: 2px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+
+    MoveTo { x: 4; y: 7; }
+    LineTo { x: 20; y: 7; }
+
+    MoveTo { x: 9; y: 7; }
+    LineTo { x: 9; y: 4; }
+    LineTo { x: 15; y: 4; }
+    LineTo { x: 15; y: 7; }
+
+    MoveTo { x: 6; y: 7; }
+    LineTo { x: 7; y: 20; }
+    LineTo { x: 17; y: 20; }
+    LineTo { x: 18; y: 7; }
+
+    MoveTo { x: 10; y: 11; }
+    LineTo { x: 10; y: 16; }
+
+    MoveTo { x: 14; y: 11; }
+    LineTo { x: 14; y: 16; }
+}
+
+// A plus sign drawn from two rounded bars.
+export component PlusGlyph inherits Rectangle {
+    in property <color> tint: Theme.on_accent;
+    width: 28px;
+    height: 28px;
+    background: transparent;
+
+    Rectangle {
+        x: (parent.width - 18px) / 2;
+        y: (parent.height - 3px) / 2;
+        width: 18px;
+        height: 3px;
+        border-radius: 1.5px;
+        background: root.tint;
+    }
+
+    Rectangle {
+        x: (parent.width - 3px) / 2;
+        y: (parent.height - 18px) / 2;
+        width: 3px;
+        height: 18px;
+        border-radius: 1.5px;
+        background: root.tint;
+    }
+}
+
+// A small notepad used in the empty state.
+export component NoteGlyph inherits Rectangle {
+    in property <color> tint: Theme.accent;
+    width: 36px;
+    height: 44px;
+    background: transparent;
+
+    Rectangle {
+        x: 4px;
+        y: 2px;
+        width: 28px;
+        height: 40px;
+        border-radius: 7px;
+        border-width: 2.5px;
+        border-color: root.tint;
+        background: transparent;
+    }
+
+    Rectangle {
+        x: 11px;
+        y: 13px;
+        width: 14px;
+        height: 2.5px;
+        border-radius: 1.25px;
+        background: root.tint;
+    }
+
+    Rectangle {
+        x: 11px;
+        y: 21px;
+        width: 14px;
+        height: 2.5px;
+        border-radius: 1.25px;
+        background: root.tint;
+    }
+
+    Rectangle {
+        x: 11px;
+        y: 29px;
+        width: 8px;
+        height: 2.5px;
+        border-radius: 1.25px;
+        background: root.tint;
+    }
+}
