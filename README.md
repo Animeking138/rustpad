@@ -59,8 +59,8 @@ gh run download -R Animeking138/rustpad -n rustpad-debug-apk
   `Couldn't save — retrying`.
 - Use the trash button in the editor to delete a note. Both the on-screen
   dialog and the system Back button can cancel it.
-- Clearing every character of an existing note removes it once you leave the
-  editor.
+- Clearing every character of an existing note removes it right away; leaving an
+  empty draft discards it.
 - Notes are ordered by most recent edit.
 
 ### Where notes are stored
