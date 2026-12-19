@@ -45,7 +45,10 @@ export component MainWindow inherits Window {
     in-out property <string> delete-title: "Delete note?";
     in-out property <string> delete-body: "This can't be undone.";
     in-out property <string> cancel-label: "Cancel";
+    in-out property <string> select-label: "Select";
     in-out property <string> delete-label: "Delete";
+    in-out property <bool> selection-mode: false;
+    in-out property <int> selected-count: 0;
     in-out property <string> save-status: "Saved";
     in-out property <string> empty-title: "No notes";
     in-out property <string> empty-body: "Tap + to start writing.";
@@ -64,8 +67,10 @@ export component MainWindow inherits Window {
     callback close-editor();
     callback flush-notes();
     callback request-delete();
+    callback request-delete-selected();
     callback cancel-delete();
     callback delete-confirmed();
+    callback toggle-selection-mode();
 
     // Debounced autosave: edits mark `unsaved`; once typing pauses, Rust
     // writes the notebook atomically and clears the flag.
@@ -88,6 +93,10 @@ export component MainWindow inherits Window {
             if (event.text == Key.Back) {
                 if (root.show-delete-confirm) {
                     root.cancel-delete();
+                    return accept;
+                }
+                if (root.selection-mode) {
+                    root.toggle-selection-mode();
                     return accept;
                 }
                 if (root.editor-open) {
@@ -142,10 +151,16 @@ export component MainWindow inherits Window {
                 empty-title: root.empty-title;
                 empty-body: root.empty-body;
                 show-empty: root.show-empty;
+                selection-mode: root.selection-mode;
+                selected-count: root.selected-count;
+                select-label: root.select-label;
+                cancel-label: root.cancel-label;
 
                 open-note(id) => { root.open-note(id); }
                 new-note => { root.new-note(); }
                 search-changed(text) => { root.search-changed(text); }
+                toggle-selection-mode => { root.toggle-selection-mode(); }
+                delete-selected => { root.request-delete-selected(); }
             }
         }
 

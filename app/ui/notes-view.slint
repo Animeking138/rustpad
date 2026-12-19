@@ -1,26 +1,57 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { NoteItem } from "note-item.slint";
-import { PlusGlyph, SearchGlyph } from "icons.slint";
+import { PlusGlyph, SearchGlyph, TrashGlyph } from "icons.slint";
 
 // Minimal full-width row separated by a hairline divider.
 component NoteRow inherits Rectangle {
     in property <NoteItem> note;
     in property <bool> rtl: false;
+    in property <bool> selection-mode: false;
     callback select();
 
     height: 76px;
-    background: touch.pressed ? Theme.surface_pressed : transparent;
+    background: touch.pressed ? Theme.surface_pressed
+        : (root.selection-mode && root.note.selected ? Theme.surface : transparent);
     animate background { duration: 90ms; }
 
     touch := TouchArea {
         clicked => { root.select(); }
     }
 
+    // Selection check circle on the leading edge.
+    if root.selection-mode : Rectangle {
+        x: root.rtl ? parent.width - 42px : 20px;
+        y: 27px;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: root.note.selected ? Theme.accent : transparent;
+        border-width: 1.8px;
+        border-color: root.note.selected ? Theme.accent : Theme.muted;
+
+        Path {
+            visible: root.note.selected;
+            width: 100%;
+            height: 100%;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            stroke: Theme.on_accent;
+            stroke-width: 2.4px;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+            fill: transparent;
+
+            MoveTo { x: 5; y: 12; }
+            LineTo { x: 10; y: 17; }
+            LineTo { x: 19; y: 7; }
+        }
+    }
+
     Text {
-        x: root.rtl ? 96px : 20px;
+        x: root.rtl ? 96px : (root.selection-mode ? 54px : 20px);
         y: 16px;
-        width: parent.width - 116px;
+        width: parent.width - (root.selection-mode ? (root.rtl ? 150px : 146px) : 116px);
         height: 22px;
         text: root.note.title;
         color: Theme.text;
@@ -46,9 +77,9 @@ component NoteRow inherits Rectangle {
     }
 
     Text {
-        x: 20px;
+        x: root.selection-mode ? (root.rtl ? 20px : 54px) : 20px;
         y: 41px;
-        width: parent.width - 40px;
+        width: parent.width - (root.selection-mode ? 74px : 40px);
         height: 20px;
         text: root.note.preview;
         color: Theme.muted;
@@ -79,19 +110,25 @@ export component NotesView inherits Rectangle {
     in property <string> empty-title;
     in property <string> empty-body;
     in property <bool> show-empty;
+    in property <bool> selection-mode: false;
+    in property <int> selected-count: 0;
+    in property <string> select-label: "Select";
+    in property <string> cancel-label: "Cancel";
 
     callback open-note(int);
     callback new-note();
     callback search-changed(string);
+    callback toggle-selection-mode();
+    callback delete-selected();
 
     background: transparent;
 
     // ---- Header -------------------------------------------------------------
 
     Text {
-        x: 20px;
+        x: root.rtl ? 100px : 20px;
         y: 16px;
-        width: parent.width - 92px;
+        width: parent.width - 120px;
         height: 44px;
         text: root.header-title;
         color: Theme.text;
@@ -99,6 +136,29 @@ export component NotesView inherits Rectangle {
         font-weight: 700;
         horizontal-alignment: root.rtl ? right : left;
         vertical-alignment: center;
+    }
+
+    if root.selection-mode || !root.show-empty : Rectangle {
+        x: root.rtl ? 20px : parent.width - 100px;
+        y: 16px;
+        width: 80px;
+        height: 44px;
+        background: transparent;
+
+        Text {
+            width: 100%;
+            height: 100%;
+            text: root.selection-mode ? root.cancel-label : root.select-label;
+            color: select-touch.pressed ? Theme.text : Theme.accent;
+            font-size: 14px;
+            font-weight: 600;
+            horizontal-alignment: root.rtl ? left : right;
+            vertical-alignment: center;
+        }
+
+        select-touch := TouchArea {
+            clicked => { root.toggle-selection-mode(); }
+        }
     }
 
     // ---- Search -------------------------------------------------------------
@@ -186,6 +246,7 @@ export component NotesView inherits Rectangle {
         for note in root.notes : NoteRow {
             note: note;
             rtl: root.rtl;
+            selection-mode: root.selection-mode;
             select => { root.open-note(note.id); }
         }
     }
@@ -234,16 +295,36 @@ export component NotesView inherits Rectangle {
         width: 56px;
         height: 56px;
         border-radius: 28px;
-        background: fab-touch.pressed ? Theme.accent_pressed : Theme.accent;
+        background: root.selection-mode
+            ? (root.selected-count > 0
+                ? (fab-touch.pressed ? Theme.danger_pressed : Theme.danger)
+                : Theme.surface)
+            : (fab-touch.pressed ? Theme.accent_pressed : Theme.accent);
         animate background { duration: 90ms; }
 
-        PlusGlyph {
+        if root.selection-mode : TrashGlyph {
+            x: 17px;
+            y: 17px;
+            width: 22px;
+            height: 22px;
+            tint: root.selected-count > 0 ? Theme.on_danger : Theme.faint;
+        }
+
+        if !root.selection-mode : PlusGlyph {
             x: 15px;
             y: 15px;
         }
 
         fab-touch := TouchArea {
-            clicked => { root.new-note(); }
+            clicked => {
+                if (root.selection-mode) {
+                    if (root.selected-count > 0) {
+                        root.delete-selected();
+                    }
+                } else {
+                    root.new-note();
+                }
+            }
         }
     }
 }

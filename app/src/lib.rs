@@ -5,10 +5,11 @@
 //! code is the small `android_main` entry point at the bottom of this file.
 
 use rustpad_core::{
-    detect_text_rtl, format_relative_time_for, now_millis, Language, Notebook,
+    detect_text_rtl, format_relative_time_for, now_millis, Language, Notebook, Strings,
 };
 use slint::{ModelRc, VecModel};
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -29,6 +30,8 @@ struct AppState {
     editor_title: String,
     editor_body: String,
     dirty: bool,
+    selection_mode: bool,
+    selected: HashSet<u64>,
 }
 
 impl AppState {
@@ -49,6 +52,8 @@ impl AppState {
             editor_title: String::new(),
             editor_body: String::new(),
             dirty: false,
+            selection_mode: false,
+            selected: HashSet::new(),
         }
     }
 
@@ -150,6 +155,7 @@ fn apply_language(ui: &MainWindow, lang: Language) {
     ui.set_delete_title(strings.delete_title.into());
     ui.set_delete_body(strings.delete_body.into());
     ui.set_cancel_label(strings.cancel_label.into());
+    ui.set_select_label(strings.select_label.into());
     ui.set_delete_label(strings.delete_label.into());
 }
 
@@ -199,6 +205,7 @@ fn apply_list(ui: &MainWindow, state: &AppState) {
                 id: note.id as i32,
                 title_rtl: field_is_rtl(title, lang),
                 preview_rtl: field_is_rtl(&preview, lang),
+                selected: state.selected.contains(&note.id),
                 title: title.into(),
                 preview: preview.into(),
                 stamp: format_relative_time_for(note.updated_at, now, lang).into(),
@@ -219,6 +226,25 @@ fn apply_list(ui: &MainWindow, state: &AppState) {
             ui.set_empty_title(strings.empty_no_matches_title.into());
             ui.set_empty_body(strings.no_matches_body(&shown_query).into());
         }
+    }
+
+    apply_selection_ui(ui, state);
+}
+
+/// Reflect multi-select state in the header and FAB count.
+fn apply_selection_ui(ui: &MainWindow, state: &AppState) {
+    let strings = state.lang.strings();
+    let count = state.selected.len();
+    ui.set_selection_mode(state.selection_mode);
+    ui.set_selected_count(count as i32);
+    if state.selection_mode {
+        if count == 0 {
+            ui.set_header_title(strings.select_notes_title.into());
+        } else {
+            ui.set_header_title(Strings::with_count(strings.selected_count, count).into());
+        }
+    } else {
+        ui.set_header_title(strings.header_title.into());
     }
 }
 
@@ -250,6 +276,8 @@ fn connect_callbacks(ui: &MainWindow, state: &SharedState) {
             };
             let mut st = state.borrow_mut();
             st.query.clear();
+            st.selection_mode = false;
+            st.selected.clear();
             st.editor_open = true;
             st.current_id = 0;
             st.editor_title.clear();
@@ -284,6 +312,16 @@ fn connect_callbacks(ui: &MainWindow, state: &SharedState) {
                 return;
             };
             let mut st = state.borrow_mut();
+            if st.selection_mode {
+                let note_id = id as u64;
+                if st.notebook.note(note_id).is_some() {
+                    if !st.selected.insert(note_id) {
+                        st.selected.remove(&note_id);
+                    }
+                    apply_list(&ui, &st);
+                }
+                return;
+            }
             let Some(note) = st.notebook.note(id as u64).cloned() else {
                 return;
             };
@@ -319,6 +357,20 @@ fn connect_callbacks(ui: &MainWindow, state: &SharedState) {
             };
             let mut st = state.borrow_mut();
             st.query = text.to_string();
+            apply_list(&ui, &st);
+        }
+    });
+
+    ui.on_toggle_selection_mode({
+        let state = state.clone();
+        let ui_weak = ui_weak.clone();
+        move || {
+            let Some(ui) = ui_weak.upgrade() else {
+                return;
+            };
+            let mut st = state.borrow_mut();
+            st.selection_mode = !st.selection_mode;
+            st.selected.clear();
             apply_list(&ui, &st);
         }
     });
@@ -398,9 +450,36 @@ fn connect_callbacks(ui: &MainWindow, state: &SharedState) {
             let Some(ui) = ui_weak.upgrade() else {
                 return;
             };
-            if state.borrow().current_id != 0 {
+            let st = state.borrow();
+            if st.current_id != 0 {
+                let strings = st.lang.strings();
+                ui.set_delete_title(strings.delete_title.into());
+                ui.set_delete_body(strings.delete_body.into());
                 ui.set_show_delete_confirm(true);
             }
+        }
+    });
+
+    ui.on_request_delete_selected({
+        let state = state.clone();
+        let ui_weak = ui_weak.clone();
+        move || {
+            let Some(ui) = ui_weak.upgrade() else {
+                return;
+            };
+            let st = state.borrow();
+            if !st.selection_mode || st.selected.is_empty() {
+                return;
+            }
+            let strings = st.lang.strings();
+            let count = st.selected.len();
+            if count == 1 {
+                ui.set_delete_title(strings.delete_title.into());
+            } else {
+                ui.set_delete_title(Strings::with_count(strings.delete_notes_title, count).into());
+            }
+            ui.set_delete_body(strings.delete_body.into());
+            ui.set_show_delete_confirm(true);
         }
     });
 
@@ -421,6 +500,25 @@ fn connect_callbacks(ui: &MainWindow, state: &SharedState) {
                 return;
             };
             let mut st = state.borrow_mut();
+            if !st.editor_open && st.selection_mode {
+                let ids: Vec<u64> = st.selected.iter().copied().collect();
+                for id in &ids {
+                    st.notebook.delete_note(*id);
+                }
+                if !ids.is_empty() {
+                    st.dirty = true;
+                }
+                st.selected.clear();
+                st.selection_mode = false;
+                let saved = st.flush();
+                apply_list(&ui, &st);
+                drop(st);
+
+                ui.set_show_delete_confirm(false);
+                ui.set_unsaved(!saved);
+                return;
+            }
+
             let id = st.current_id;
             if id != 0 {
                 st.notebook.delete_note(id);

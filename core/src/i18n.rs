@@ -82,6 +82,12 @@ impl Language {
 /// All user-visible strings for one language.
 pub struct Strings {
     pub header_title: &'static str,
+    pub select_label: &'static str,
+    pub select_notes_title: &'static str,
+    /// Template with an `{n}` placeholder.
+    pub selected_count: &'static str,
+    /// Template with an `{n}` placeholder.
+    pub delete_notes_title: &'static str,
     pub search_placeholder: &'static str,
     pub title_placeholder: &'static str,
     pub body_placeholder: &'static str,
@@ -128,6 +134,10 @@ impl Strings {
 
 const EN: Strings = Strings {
     header_title: "Notes",
+    select_label: "Select",
+    select_notes_title: "Select notes",
+    selected_count: "{n} selected",
+    delete_notes_title: "Delete {n} notes?",
     search_placeholder: "Search",
     title_placeholder: "Title",
     body_placeholder: "Write…",
@@ -160,6 +170,10 @@ const EN: Strings = Strings {
 
 const AR: Strings = Strings {
     header_title: "ملاحظات",
+    select_label: "تحديد",
+    select_notes_title: "تحديد الملاحظات",
+    selected_count: "تم تحديد {n}",
+    delete_notes_title: "حذف {n} ملاحظات؟",
     search_placeholder: "بحث",
     title_placeholder: "العنوان",
     body_placeholder: "اكتب…",
@@ -193,6 +207,10 @@ const AR: Strings = Strings {
 
 const ES: Strings = Strings {
     header_title: "Notas",
+    select_label: "Seleccionar",
+    select_notes_title: "Seleccionar notas",
+    selected_count: "{n} seleccionadas",
+    delete_notes_title: "¿Eliminar {n} notas?",
     search_placeholder: "Buscar",
     title_placeholder: "Título",
     body_placeholder: "Escribe…",
@@ -225,6 +243,10 @@ const ES: Strings = Strings {
 
 const FR: Strings = Strings {
     header_title: "Notes",
+    select_label: "Sélectionner",
+    select_notes_title: "Sélectionner des notes",
+    selected_count: "{n} sélectionné(s)",
+    delete_notes_title: "Supprimer {n} notes ?",
     search_placeholder: "Rechercher",
     title_placeholder: "Titre",
     body_placeholder: "Écrire…",
@@ -258,6 +280,10 @@ const FR: Strings = Strings {
 
 const DE: Strings = Strings {
     header_title: "Notizen",
+    select_label: "Auswählen",
+    select_notes_title: "Notizen auswählen",
+    selected_count: "{n} ausgewählt",
+    delete_notes_title: "{n} Notizen löschen?",
     search_placeholder: "Suchen",
     title_placeholder: "Titel",
     body_placeholder: "Schreiben…",
@@ -290,6 +316,10 @@ const DE: Strings = Strings {
 
 const PT: Strings = Strings {
     header_title: "Notas",
+    select_label: "Selecionar",
+    select_notes_title: "Selecionar notas",
+    selected_count: "{n} selecionadas",
+    delete_notes_title: "Excluir {n} notas?",
     search_placeholder: "Buscar",
     title_placeholder: "Título",
     body_placeholder: "Escrever…",
@@ -322,6 +352,10 @@ const PT: Strings = Strings {
 
 const RU: Strings = Strings {
     header_title: "Заметки",
+    select_label: "Выбрать",
+    select_notes_title: "Выберите заметки",
+    selected_count: "Выбрано: {n}",
+    delete_notes_title: "Удалить заметки ({n})?",
     search_placeholder: "Поиск",
     title_placeholder: "Заголовок",
     body_placeholder: "Напишите…",
@@ -355,6 +389,10 @@ const RU: Strings = Strings {
 
 const HI: Strings = Strings {
     header_title: "नोट्स",
+    select_label: "चुनें",
+    select_notes_title: "नोट्स चुनें",
+    selected_count: "{n} चयनित",
+    delete_notes_title: "{n} नोट्स हटाएँ?",
     search_placeholder: "खोजें",
     title_placeholder: "शीर्षक",
     body_placeholder: "लिखें…",
@@ -388,6 +426,10 @@ const HI: Strings = Strings {
 
 const UR: Strings = Strings {
     header_title: "نوٹس",
+    select_label: "منتخب کریں",
+    select_notes_title: "نوٹس منتخب کریں",
+    selected_count: "{n} منتخب",
+    delete_notes_title: "{n} نوٹس حذف کریں؟",
     search_placeholder: "تلاش کریں",
     title_placeholder: "عنوان",
     body_placeholder: "لکھیں…",
@@ -421,6 +463,10 @@ const UR: Strings = Strings {
 
 const FA: Strings = Strings {
     header_title: "یادداشت‌ها",
+    select_label: "انتخاب",
+    select_notes_title: "یادداشت‌ها را انتخاب کنید",
+    selected_count: "{n} انتخاب‌شده",
+    delete_notes_title: "{n} یادداشت حذف شود؟",
     search_placeholder: "جستجو",
     title_placeholder: "عنوان",
     body_placeholder: "بنویسید…",
@@ -454,6 +500,10 @@ const FA: Strings = Strings {
 
 const ZH: Strings = Strings {
     header_title: "笔记",
+    select_label: "选择",
+    select_notes_title: "选择笔记",
+    selected_count: "已选择 {n} 项",
+    delete_notes_title: "删除 {n} 条笔记？",
     search_placeholder: "搜索",
     title_placeholder: "标题",
     body_placeholder: "写点什么…",
@@ -487,6 +537,10 @@ const ZH: Strings = Strings {
 
 const JA: Strings = Strings {
     header_title: "メモ",
+    select_label: "選択",
+    select_notes_title: "メモを選択",
+    selected_count: "{n} 件選択中",
+    delete_notes_title: "{n} 件のメモを削除しますか？",
     search_placeholder: "検索",
     title_placeholder: "タイトル",
     body_placeholder: "入力…",
@@ -520,6 +574,10 @@ const JA: Strings = Strings {
 
 const KO: Strings = Strings {
     header_title: "메모",
+    select_label: "선택",
+    select_notes_title: "메모 선택",
+    selected_count: "{n}개 선택됨",
+    delete_notes_title: "메모 {n}개를 삭제할까요?",
     search_placeholder: "검색",
     title_placeholder: "제목",
     body_placeholder: "입력…",
@@ -553,6 +611,10 @@ const KO: Strings = Strings {
 
 const TR: Strings = Strings {
     header_title: "Notlar",
+    select_label: "Seç",
+    select_notes_title: "Not seç",
+    selected_count: "{n} seçildi",
+    delete_notes_title: "{n} not silinsin mi?",
     search_placeholder: "Ara",
     title_placeholder: "Başlık",
     body_placeholder: "Yaz…",
@@ -585,6 +647,10 @@ const TR: Strings = Strings {
 
 const ID: Strings = Strings {
     header_title: "Catatan",
+    select_label: "Pilih",
+    select_notes_title: "Pilih catatan",
+    selected_count: "{n} dipilih",
+    delete_notes_title: "Hapus {n} catatan?",
     search_placeholder: "Cari",
     title_placeholder: "Judul",
     body_placeholder: "Tulis…",
@@ -685,6 +751,10 @@ mod tests {
             let s = lang.strings();
             let fields = [
                 s.header_title,
+                s.select_label,
+                s.select_notes_title,
+                s.selected_count,
+                s.delete_notes_title,
                 s.search_placeholder,
                 s.title_placeholder,
                 s.body_placeholder,
@@ -718,6 +788,8 @@ mod tests {
                 assert!(!month.trim().is_empty(), "{lang:?} has an empty month");
             }
             assert!(s.no_matches_body.contains("{query}"), "{lang:?}");
+            assert!(s.selected_count.contains("{n}"), "{lang:?}");
+            assert!(s.delete_notes_title.contains("{n}"), "{lang:?}");
             assert!(s.minutes_ago.contains("{n}"), "{lang:?}");
             assert!(s.hours_ago.contains("{n}"), "{lang:?}");
             assert!(s.days_ago.contains("{n}"), "{lang:?}");
