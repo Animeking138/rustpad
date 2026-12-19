@@ -10,30 +10,8 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// UI language supported by RustPad.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Language {
-    #[default]
-    En,
-    Ar,
-}
-
-impl Language {
-    /// Detect a supported language from a BCP 47 locale tag (e.g. `"ar-SA"`, `"ar_EG"`).
-    pub fn from_locale(tag: &str) -> Self {
-        let lower = tag.trim().to_ascii_lowercase();
-        if lower == "ar" || lower.starts_with("ar-") || lower.starts_with("ar_") {
-            Self::Ar
-        } else {
-            Self::En
-        }
-    }
-
-    pub fn is_rtl(self) -> bool {
-        matches!(self, Self::Ar)
-    }
-}
+mod i18n;
+pub use i18n::{Language, Strings};
 
 /// Returns `true` if `ch` is a right-to-left Arabic or Hebrew script character.
 fn is_rtl_char(ch: char) -> bool {
@@ -89,10 +67,7 @@ impl Note {
     pub fn display_title_for(&self, lang: Language) -> &str {
         let trimmed = self.title.trim();
         if trimmed.is_empty() {
-            match lang {
-                Language::En => "Untitled note",
-                Language::Ar => "ملاحظة بدون عنوان",
-            }
+            lang.strings().untitled_note
         } else {
             trimmed
         }
@@ -106,34 +81,12 @@ impl Note {
     pub fn preview_for(&self, lang: Language) -> String {
         let collapsed = self.body.split_whitespace().collect::<Vec<_>>().join(" ");
         if collapsed.is_empty() {
-            match lang {
-                Language::En => "No additional text".to_string(),
-                Language::Ar => "لا يوجد نص إضافي".to_string(),
-            }
+            lang.strings().no_additional_text.to_string()
         } else {
             ellipsize(&collapsed, 120)
         }
     }
 }
-
-const MONTHS_EN: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
-const MONTHS_AR: [&str; 12] = [
-    "يناير",
-    "فبراير",
-    "مارس",
-    "أبريل",
-    "مايو",
-    "يونيو",
-    "يوليو",
-    "أغسطس",
-    "سبتمبر",
-    "أكتوبر",
-    "نوفمبر",
-    "ديسمبر",
-];
 
 const DAY_MS: u64 = 86_400_000;
 
@@ -315,12 +268,19 @@ pub fn now_millis() -> u64 {
 
 /// Human-friendly label such as "0 words" or "1 word".
 pub fn word_count_label(text: &str) -> String {
+    word_count_label_for(text, Language::En)
+}
+
+/// Localized word-count label.
+pub fn word_count_label_for(text: &str, lang: Language) -> String {
     let count = text.split_whitespace().count();
-    if count == 1 {
-        "1 word".to_string()
+    let strings = lang.strings();
+    let template = if count == 1 {
+        strings.word_one
     } else {
-        format!("{count} words")
-    }
+        strings.word_other
+    };
+    Strings::with_count(template, count)
 }
 
 /// Short relative timestamp for the note list.
@@ -328,58 +288,39 @@ pub fn format_relative_time(updated_at_ms: u64, now_ms: u64) -> String {
     format_relative_time_for(updated_at_ms, now_ms, Language::En)
 }
 
-/// Short relative timestamp localized for English or Arabic.
+/// Short relative timestamp localized for the active UI language.
 pub fn format_relative_time_for(updated_at_ms: u64, now_ms: u64, lang: Language) -> String {
     let elapsed_secs = now_ms.saturating_sub(updated_at_ms) / 1000;
+    let strings = lang.strings();
 
-    match lang {
-        Language::En => {
-            if elapsed_secs < 45 {
-                return "Just now".to_string();
-            }
-            if elapsed_secs < 3_600 {
-                return format!("{}m ago", (elapsed_secs / 60).max(1));
-            }
-            if elapsed_secs < 86_400 {
-                return format!("{}h ago", elapsed_secs / 3_600);
-            }
-            if elapsed_secs < 7 * 86_400 {
-                return format!("{}d ago", elapsed_secs / 86_400);
-            }
-
-            let updated = civil_from_days((updated_at_ms / DAY_MS) as i64);
-            let today = civil_from_days((now_ms / DAY_MS) as i64);
-            let month = MONTHS_EN[(updated.1 - 1) as usize];
-            if updated.0 == today.0 {
-                format!("{month} {}", updated.2)
-            } else {
-                format!("{month} {}, {}", updated.2, updated.0)
-            }
-        }
-        Language::Ar => {
-            if elapsed_secs < 45 {
-                return "الآن".to_string();
-            }
-            if elapsed_secs < 3_600 {
-                return format!("منذ {} د", (elapsed_secs / 60).max(1));
-            }
-            if elapsed_secs < 86_400 {
-                return format!("منذ {} س", elapsed_secs / 3_600);
-            }
-            if elapsed_secs < 7 * 86_400 {
-                return format!("منذ {} ي", elapsed_secs / 86_400);
-            }
-
-            let updated = civil_from_days((updated_at_ms / DAY_MS) as i64);
-            let today = civil_from_days((now_ms / DAY_MS) as i64);
-            let month = MONTHS_AR[(updated.1 - 1) as usize];
-            if updated.0 == today.0 {
-                format!("{} {month}", updated.2)
-            } else {
-                format!("{} {month} {}", updated.2, updated.0)
-            }
-        }
+    if elapsed_secs < 45 {
+        return strings.just_now.to_string();
     }
+    if elapsed_secs < 3_600 {
+        return Strings::with_count(
+            strings.minutes_ago,
+            (elapsed_secs / 60).max(1) as usize,
+        );
+    }
+    if elapsed_secs < 86_400 {
+        return Strings::with_count(strings.hours_ago, (elapsed_secs / 3_600) as usize);
+    }
+    if elapsed_secs < 7 * 86_400 {
+        return Strings::with_count(strings.days_ago, (elapsed_secs / 86_400) as usize);
+    }
+
+    let updated = civil_from_days((updated_at_ms / DAY_MS) as i64);
+    let today = civil_from_days((now_ms / DAY_MS) as i64);
+    let month = strings.months[(updated.1 - 1) as usize];
+    let template = if updated.0 == today.0 {
+        strings.date_same_year
+    } else {
+        strings.date_other_year
+    };
+    template
+        .replace("{day}", &updated.2.to_string())
+        .replace("{month}", month)
+        .replace("{year}", &updated.0.to_string())
 }
 
 fn ellipsize(text: &str, max_chars: usize) -> String {
@@ -581,6 +522,37 @@ mod tests {
         assert_eq!(format_relative_time_for(now - 3 * DAY_MS, now, Language::Ar), "منذ 3 ي");
         assert_eq!(format_relative_time_for(0, now, Language::Ar), "1 يناير");
         assert_eq!(format_relative_time_for(0, 400 * DAY_MS, Language::Ar), "1 يناير 1970");
+    }
+
+    #[test]
+    fn localized_timestamps_cover_new_languages() {
+        let now = 10 * DAY_MS + 5_000;
+        assert_eq!(
+            format_relative_time_for(now - 5 * 60_000, now, Language::Es),
+            "hace 5 min"
+        );
+        assert_eq!(
+            format_relative_time_for(now - 2 * 3_600_000, now, Language::Ru),
+            "2 ч назад"
+        );
+        assert_eq!(
+            format_relative_time_for(now - 3 * DAY_MS, now, Language::Hi),
+            "3 दिन पहले"
+        );
+        assert_eq!(
+            format_relative_time_for(0, now, Language::Zh),
+            "1月1日"
+        );
+        assert_eq!(
+            format_relative_time_for(0, 400 * DAY_MS, Language::Ja),
+            "1970年1月1日"
+        );
+        assert_eq!(
+            format_relative_time_for(0, 400 * DAY_MS, Language::Ko),
+            "1970년 1월 1일"
+        );
+        assert_eq!(word_count_label_for("hello world", Language::Fr), "2 mots");
+        assert_eq!(word_count_label_for("hello", Language::De), "1 Wort");
     }
 
     #[test]

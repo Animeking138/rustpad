@@ -1,6 +1,13 @@
 import { Palette } from "std-widgets.slint";
 import "fonts/NotoSansArabic-Regular.ttf";
 import "fonts/NotoSansArabic-Bold.ttf";
+import "fonts/NotoSans-Regular.ttf";
+import "fonts/NotoSans-Bold.ttf";
+import "fonts/NotoSansDevanagari-Regular.ttf";
+import "fonts/NotoSansDevanagari-Bold.ttf";
+import "fonts/NotoSansSC-Regular.otf";
+import "fonts/NotoSansJP-Regular.otf";
+import "fonts/NotoSansKR-Regular.otf";
 import { Theme } from "theme.slint";
 import { NoteItem } from "note-item.slint";
 import { NotesView } from "notes-view.slint";
@@ -11,9 +18,9 @@ export component MainWindow inherits Window {
     preferred-width: 412px;
     preferred-height: 892px;
     background: Theme.bg;
-    // Ensures Arabic glyphs always render cleanly on every Android device;
-    // Fontique falls back to the system Latin font for A-Z / a-z.
-    default-font-family: "Noto Sans Arabic";
+    // Rust picks the bundled family that matches the phone language, so
+    // Arabic, Devanagari, CJK, Cyrillic and Latin all render cleanly.
+    default-font-family: root.ui-font;
 
     init => {
         Palette.color-scheme = ColorScheme.dark;
@@ -27,6 +34,7 @@ export component MainWindow inherits Window {
     in-out property <string> editing-body: "";
     in-out property <string> search-text: "";
     in-out property <bool> rtl: false;
+    in-out property <string> ui-font: "Noto Sans Arabic";
     in-out property <bool> search-rtl: false;
     in-out property <bool> editing-title-rtl: false;
     in-out property <bool> editing-body-rtl: false;

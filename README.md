@@ -10,9 +10,12 @@ you type, with a visual saved state in the editor.
 
 ## Features
 
-- **Full Arabic & English support** — auto-detects the phone language,
-  mirrors the UI for RTL, auto-aligns Arabic and English notes separately, and
-  bundles `Noto Sans Arabic` (Regular & Bold) so Arabic always renders cleanly.
+- **15 languages** — English, Arabic, Spanish, French, German, Portuguese,
+  Russian, Hindi, Urdu, Persian, Chinese (Simplified), Japanese, Korean,
+  Turkish and Indonesian. The app follows the phone language automatically,
+  mirrors the UI for RTL (Arabic, Urdu, Persian), auto-aligns notes by their own
+  script, and bundles Noto fonts for Arabic, Devanagari, CJK, Latin and
+  Cyrillic so every language renders cleanly offline.
 - **Minimal notes list** with title, one-line preview and a relative "edited" time.
 - **Instant search** across titles and bodies (case-insensitive).
 - **Distraction-free editor** directly on AMOLED black — title, multiline body,
@@ -89,7 +92,7 @@ an empty list instead of crashing, so a later save cannot overwrite it.
 │   ├── examples/desktop.rs       # desktop preview entry point
 │   ├── src/lib.rs                # state machine, callbacks, android_main, autosave
 │   ├── ui/                       # Slint UI
-│   │   ├── fonts/                # bundled Noto Sans Arabic (Regular, Bold, OFL)
+│   │   ├── fonts/                # bundled Noto fonts (Arabic, Devanagari, CJK, Latin/Cyrillic) + OFL licenses
 │   │   ├── main.slint            # window, safe area, Back handling, delete dialog
 │   │   ├── notes-view.slint      # header, search, hairline list, empty state, FAB
 │   │   ├── editor-view.slint     # top bar, title, full-bleed multiline editor
@@ -98,6 +101,7 @@ an empty list instead of crashing, so a later save cannot overwrite it.
 │   │   └── theme.slint           # AMOLED black & orange palette
 │   └── android-res/              # adaptive icon, legacy PNGs, colors
 ├── core/                         # pure note logic + persistence (no UI/Android deps)
+│   ├── src/i18n.rs               # Language enum, locale detection, all translations
 │   └── src/lib.rs                # Note, Notebook, search, timestamps, atomic save
 ├── scripts/generate_icons.py     # regenerates legacy launcher PNGs (stdlib only)
 └── .github/workflows/android.yml # core tests + arm64 APK build and verification

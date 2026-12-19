@@ -101,64 +101,56 @@ impl AppState {
 }
 
 fn status_text(lang: Language, saved: bool, editor_open: bool, current_id: u64) -> &'static str {
-    match lang {
-        Language::En => {
-            if !saved {
-                "Couldn't save — retrying"
-            } else if editor_open && current_id == 0 {
-                "Draft"
-            } else {
-                "Saved"
-            }
-        }
-        Language::Ar => {
-            if !saved {
-                "تعذّر الحفظ — إعادة المحاولة"
-            } else if editor_open && current_id == 0 {
-                "مسودة"
-            } else {
-                "تم الحفظ"
-            }
-        }
+    let strings = lang.strings();
+    if !saved {
+        strings.save_failed
+    } else if editor_open && current_id == 0 {
+        strings.draft
+    } else {
+        strings.saved
     }
 }
 
 fn saving_text(lang: Language) -> &'static str {
-    match lang {
-        Language::En => "Saving…",
-        Language::Ar => "جارٍ الحفظ…",
-    }
+    lang.strings().saving
 }
 
 fn field_is_rtl(text: &str, lang: Language) -> bool {
     detect_text_rtl(text).unwrap_or_else(|| lang.is_rtl())
 }
 
-/// Apply all localized static labels and layout direction flags.
-fn apply_language(ui: &MainWindow, lang: Language) {
-    ui.set_rtl(lang.is_rtl());
+/// Bundled font family that covers the UI language's script.
+fn font_family(lang: Language) -> &'static str {
     match lang {
-        Language::En => {
-            ui.set_header_title("Notes".into());
-            ui.set_search_placeholder("Search".into());
-            ui.set_title_placeholder("Title".into());
-            ui.set_body_placeholder("Write…".into());
-            ui.set_delete_title("Delete note?".into());
-            ui.set_delete_body("This can't be undone.".into());
-            ui.set_cancel_label("Cancel".into());
-            ui.set_delete_label("Delete".into());
-        }
-        Language::Ar => {
-            ui.set_header_title("ملاحظات".into());
-            ui.set_search_placeholder("بحث".into());
-            ui.set_title_placeholder("العنوان".into());
-            ui.set_body_placeholder("اكتب…".into());
-            ui.set_delete_title("حذف الملاحظة؟".into());
-            ui.set_delete_body("لا يمكن التراجع عن هذا الإجراء.".into());
-            ui.set_cancel_label("إلغاء".into());
-            ui.set_delete_label("حذف".into());
-        }
+        Language::Ar | Language::Ur | Language::Fa => "Noto Sans Arabic",
+        Language::Hi => "Noto Sans Devanagari",
+        Language::Zh => "Noto Sans SC",
+        Language::Ja => "Noto Sans JP",
+        Language::Ko => "Noto Sans KR",
+        Language::En
+        | Language::Es
+        | Language::Fr
+        | Language::De
+        | Language::Pt
+        | Language::Ru
+        | Language::Tr
+        | Language::Id => "Noto Sans",
     }
+}
+
+/// Apply all localized static labels, font and layout direction flags.
+fn apply_language(ui: &MainWindow, lang: Language) {
+    let strings = lang.strings();
+    ui.set_rtl(lang.is_rtl());
+    ui.set_ui_font(font_family(lang).into());
+    ui.set_header_title(strings.header_title.into());
+    ui.set_search_placeholder(strings.search_placeholder.into());
+    ui.set_title_placeholder(strings.title_placeholder.into());
+    ui.set_body_placeholder(strings.body_placeholder.into());
+    ui.set_delete_title(strings.delete_title.into());
+    ui.set_delete_body(strings.delete_body.into());
+    ui.set_cancel_label(strings.cancel_label.into());
+    ui.set_delete_label(strings.delete_label.into());
 }
 
 /// Notes data location:
@@ -218,25 +210,14 @@ fn apply_list(ui: &MainWindow, state: &AppState) {
     ui.set_search_rtl(field_is_rtl(&state.query, lang));
 
     if shown == 0 {
-        match (lang, query.is_empty()) {
-            (Language::En, true) => {
-                ui.set_empty_title("No notes".into());
-                ui.set_empty_body("Tap + to start writing.".into());
-            }
-            (Language::Ar, true) => {
-                ui.set_empty_title("لا توجد ملاحظات".into());
-                ui.set_empty_body("اضغط على + للبدء بالكتابة.".into());
-            }
-            (Language::En, false) => {
-                let shown_query: String = query.chars().take(40).collect();
-                ui.set_empty_title("No matches".into());
-                ui.set_empty_body(format!("Nothing matches \"{shown_query}\".").into());
-            }
-            (Language::Ar, false) => {
-                let shown_query: String = query.chars().take(40).collect();
-                ui.set_empty_title("لا توجد نتائج".into());
-                ui.set_empty_body(format!("لا توجد ملاحظات تطابق \"{shown_query}\".").into());
-            }
+        let strings = lang.strings();
+        if query.is_empty() {
+            ui.set_empty_title(strings.empty_no_notes_title.into());
+            ui.set_empty_body(strings.empty_no_notes_body.into());
+        } else {
+            let shown_query: String = query.chars().take(40).collect();
+            ui.set_empty_title(strings.empty_no_matches_title.into());
+            ui.set_empty_body(strings.no_matches_body(&shown_query).into());
         }
     }
 }
