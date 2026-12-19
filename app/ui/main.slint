@@ -45,7 +45,6 @@ export component MainWindow inherits Window {
     in-out property <string> delete-title: "Delete note?";
     in-out property <string> delete-body: "This can't be undone.";
     in-out property <string> cancel-label: "Cancel";
-    in-out property <string> select-label: "Select";
     in-out property <string> delete-label: "Delete";
     in-out property <bool> selection-mode: false;
     in-out property <int> selected-count: 0;
@@ -61,6 +60,7 @@ export component MainWindow inherits Window {
 
     callback new-note();
     callback open-note(int);
+    callback long-press-note(int);
     callback title-changed(string);
     callback body-changed(string);
     callback search-changed(string);
@@ -153,10 +153,10 @@ export component MainWindow inherits Window {
                 show-empty: root.show-empty;
                 selection-mode: root.selection-mode;
                 selected-count: root.selected-count;
-                select-label: root.select-label;
                 cancel-label: root.cancel-label;
 
                 open-note(id) => { root.open-note(id); }
+                long-press-note(id) => { root.long-press-note(id); }
                 new-note => { root.new-note(); }
                 search-changed(text) => { root.search-changed(text); }
                 toggle-selection-mode => { root.toggle-selection-mode(); }

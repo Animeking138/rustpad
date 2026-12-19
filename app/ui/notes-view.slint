@@ -9,14 +9,48 @@ component NoteRow inherits Rectangle {
     in property <bool> rtl: false;
     in property <bool> selection-mode: false;
     callback select();
+    callback long-press();
+
+    property <bool> long-fired: false;
 
     height: 76px;
     background: touch.pressed ? Theme.surface_pressed
         : (root.selection-mode && root.note.selected ? Theme.surface : transparent);
     animate background { duration: 90ms; }
 
+    // Holding a row for a moment enters selection mode; movement cancels the
+    // hold so normal scrolling and tapping still work.
+    hold-timer := Timer {
+        interval: 450ms;
+        running: false;
+        triggered => {
+            root.long-fired = true;
+            root.long-press();
+        }
+    }
+
     touch := TouchArea {
-        clicked => { root.select(); }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                root.long-fired = false;
+                hold-timer.start();
+            } else if event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel {
+                hold-timer.stop();
+            }
+        }
+        moved => {
+            if Math.abs(touch.mouse-x - touch.pressed-x) > 8px
+                || Math.abs(touch.mouse-y - touch.pressed-y) > 8px {
+                hold-timer.stop();
+            }
+        }
+        clicked => {
+            if !root.long-fired {
+                root.select();
+            }
+            root.long-fired = false;
+            hold-timer.stop();
+        }
     }
 
     // Selection check circle on the leading edge.
@@ -112,10 +146,10 @@ export component NotesView inherits Rectangle {
     in property <bool> show-empty;
     in property <bool> selection-mode: false;
     in property <int> selected-count: 0;
-    in property <string> select-label: "Select";
     in property <string> cancel-label: "Cancel";
 
     callback open-note(int);
+    callback long-press-note(int);
     callback new-note();
     callback search-changed(string);
     callback toggle-selection-mode();
@@ -138,7 +172,7 @@ export component NotesView inherits Rectangle {
         vertical-alignment: center;
     }
 
-    if root.selection-mode || !root.show-empty : Rectangle {
+    if root.selection-mode : Rectangle {
         x: root.rtl ? 20px : parent.width - 100px;
         y: 16px;
         width: 80px;
@@ -148,7 +182,7 @@ export component NotesView inherits Rectangle {
         Text {
             width: 100%;
             height: 100%;
-            text: root.selection-mode ? root.cancel-label : root.select-label;
+            text: root.cancel-label;
             color: select-touch.pressed ? Theme.text : Theme.accent;
             font-size: 14px;
             font-weight: 600;
@@ -248,6 +282,7 @@ export component NotesView inherits Rectangle {
             rtl: root.rtl;
             selection-mode: root.selection-mode;
             select => { root.open-note(note.id); }
+            long-press => { root.long-press-note(note.id); }
         }
     }
 

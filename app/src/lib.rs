@@ -162,7 +162,6 @@ fn apply_language(ui: &MainWindow, lang: Language) {
     ui.set_delete_title(strings.delete_title.into());
     ui.set_delete_body(strings.delete_body.into());
     ui.set_cancel_label(strings.cancel_label.into());
-    ui.set_select_label(strings.select_label.into());
     ui.set_delete_label(strings.delete_label.into());
 }
 
@@ -396,6 +395,27 @@ fn connect_callbacks(ui: &MainWindow, state: &SharedState) {
             };
             let mut st = state.borrow_mut();
             st.query = text.to_string();
+            apply_list(&ui, &st);
+        }
+    });
+
+    ui.on_long_press_note({
+        let state = state.clone();
+        let ui_weak = ui_weak.clone();
+        move |id| {
+            if id <= 0 {
+                return;
+            }
+            let Some(ui) = ui_weak.upgrade() else {
+                return;
+            };
+            let mut st = state.borrow_mut();
+            let note_id = id as u64;
+            if st.editor_open || st.notebook.note(note_id).is_none() {
+                return;
+            }
+            st.selection_mode = true;
+            st.selected.insert(note_id);
             apply_list(&ui, &st);
         }
     });
