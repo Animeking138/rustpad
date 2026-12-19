@@ -87,18 +87,28 @@ jobs:
           workspaces: ". -> target"
           shared-key: "ndk-30.0.16248370"
 
-      - name: Prepare debug keystore for beta release signing
+      # Use one stable release key stored in repository secrets so every beta
+      # APK has the same signature and can update the previous install in
+      # place. Never fall back to a newly generated debug key here: that makes
+      # Android reject the APK with a signature mismatch.
+      - name: Prepare release signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          ks="$HOME/.android/debug.keystore"
-          if [ ! -f "$ks" ]; then
-            mkdir -p "$(dirname "$ks")"
-            keytool -genkeypair -v -keystore "$ks" -storepass android \
-              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-              -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ] || [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ]; then
+            echo "Missing ANDROID_KEYSTORE_BASE64 or ANDROID_KEYSTORE_PASSWORD repository secret" >&2
+            exit 1
           fi
+          ks="$HOME/.android/rustpad-release.keystore"
+          mkdir -p "$(dirname "$ks")"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ks"
+          chmod 600 "$ks"
           {
             echo "CARGO_APK_RELEASE_KEYSTORE=$ks"
-            echo "CARGO_APK_RELEASE_KEYSTORE_PASSWORD=android"
+            echo "CARGO_APK_RELEASE_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=rustpad"
           } >> "$GITHUB_ENV"
 
       - name: Build release APK
@@ -122,17 +132,12 @@ jobs:
           # Ensure 4-byte zip alignment (and uncompressed .so page alignment)
           # and a valid signature so the beta release APK installs directly.
           if ! "$bt/apksigner" verify "$RUNNER_TEMP/raw.apk" >/dev/null 2>&1; then
-            echo "Signing release APK with debug keystore for sideloading..."
-            ks="$HOME/.android/debug.keystore"
-            if [ ! -f "$ks" ]; then
-              mkdir -p "$(dirname "$ks")"
-              keytool -genkeypair -v -keystore "$ks" -storepass android \
-                -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-                -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            fi
+            echo "APK from cargo-apk2 is unsigned; signing with persistent release keystore..."
             "$bt/zipalign" -p -f 4 "$RUNNER_TEMP/raw.apk" "$RUNNER_TEMP/aligned.apk"
-            "$bt/apksigner" sign --ks "$ks" --ks-pass pass:android \
-              --key-pass pass:android --ks-key-alias androiddebugkey \
+            "$bt/apksigner" sign --ks "$CARGO_APK_RELEASE_KEYSTORE" \
+              --ks-pass "pass:$CARGO_APK_RELEASE_KEYSTORE_PASSWORD" \
+              --key-pass "pass:$CARGO_APK_RELEASE_KEYSTORE_PASSWORD" \
+              --ks-key-alias "$ANDROID_KEY_ALIAS" \
               --out rustpad-beta.apk "$RUNNER_TEMP/aligned.apk"
           else
             cp "$RUNNER_TEMP/raw.apk" rustpad-beta.apk
