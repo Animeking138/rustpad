@@ -23,14 +23,14 @@ sys-locale = "0.3"
 [target.'cfg(target_os = "android")'.dependencies.slint]
 version = "1"
 default-features = false
-features = ["compat-1-2", "std", "backend-android-activity-06", "renderer-skia"]
+features = ["compat-1-2", "std", "backend-android-activity-06", "renderer-skia", "unstable-fontique-012"]
 
 # On the host: winit + FemtoVG, so `cargo run --example desktop` and host-side
 # workspace checks work without the NDK.
 [target.'cfg(not(target_os = "android"))'.dependencies.slint]
 version = "1"
 default-features = false
-features = ["compat-1-2", "std", "backend-winit", "renderer-femtovg"]
+features = ["compat-1-2", "std", "backend-winit", "renderer-femtovg", "unstable-fontique-012"]
 
 [build-dependencies]
 slint-build = "1"

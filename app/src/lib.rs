@@ -34,14 +34,21 @@ struct AppState {
     selected: HashSet<u64>,
 }
 
+/// Pick the UI language from the Android configuration when available, then
+/// fall back to the OS locale. The app follows the phone language; older
+/// versions stored an override in notes.json, which is deliberately ignored.
+fn detect_language(android_locale: Option<String>) -> Language {
+    let tag = android_locale
+        .filter(|tag| !tag.trim().is_empty())
+        .or_else(sys_locale::get_locale);
+    tag.map(|tag| Language::from_locale(&tag))
+        .unwrap_or(Language::En)
+}
+
 impl AppState {
-    fn new(path: PathBuf) -> Self {
+    fn new(path: PathBuf, android_locale: Option<String>) -> Self {
         let notebook = Notebook::load_or_default(&path);
-        let lang = notebook.language().unwrap_or_else(|| {
-            sys_locale::get_locale()
-                .map(|tag| Language::from_locale(&tag))
-                .unwrap_or(Language::En)
-        });
+        let lang = detect_language(android_locale);
         Self {
             notebook,
             path,
@@ -245,6 +252,38 @@ fn apply_selection_ui(ui: &MainWindow, state: &AppState) {
         }
     } else {
         ui.set_header_title(strings.header_title.into());
+    }
+}
+
+/// Register the bundled Noto script fonts as fallbacks so mixed-script notes
+/// render regardless of the chosen UI language (for example Arabic notes while
+/// the UI is English, or Latin notes while the UI is Arabic).
+fn install_font_fallbacks() {
+    use slint::fontique_012::fontique;
+
+    let mut collection = slint::fontique_012::shared_collection();
+    let scripts: [([u8; 4], &[&str]); 8] = [
+        (*b"Arab", &["Noto Sans Arabic"]),
+        (*b"Deva", &["Noto Sans Devanagari"]),
+        (*b"Latn", &["Noto Sans"]),
+        (*b"Cyrl", &["Noto Sans"]),
+        (*b"Hani", &["Noto Sans SC", "Noto Sans JP"]),
+        (*b"Hira", &["Noto Sans JP"]),
+        (*b"Kana", &["Noto Sans JP"]),
+        (*b"Hang", &["Noto Sans KR"]),
+    ];
+
+    for (script, families) in scripts {
+        let ids: Vec<_> = families
+            .iter()
+            .filter_map(|name| collection.family_id(name))
+            .collect();
+        if !ids.is_empty() {
+            collection.append_fallbacks(
+                fontique::FallbackKey::new(fontique::Script::from_bytes(script), None),
+                ids.into_iter(),
+            );
+        }
     }
 }
 
@@ -549,6 +588,7 @@ fn connect_callbacks(ui: &MainWindow, state: &SharedState) {
 
 fn run_with_state(state: SharedState) {
     let ui = MainWindow::new().expect("failed to create the RustPad window");
+    install_font_fallbacks();
     connect_callbacks(&ui, &state);
 
     {
@@ -572,7 +612,7 @@ fn run_with_state(state: SharedState) {
 
 /// Run RustPad on the host using the default desktop data location.
 pub fn run() {
-    let state = Rc::new(RefCell::new(AppState::new(data_file_path(None))));
+    let state = Rc::new(RefCell::new(AppState::new(data_file_path(None), None)));
     run_with_state(state);
 }
 
@@ -581,8 +621,9 @@ pub fn run() {
 fn android_main(app: slint::android::AndroidApp) {
     use slint::android::android_activity::{MainEvent, PollEvent};
 
+    let android_locale = app.config().language();
     let data_path = data_file_path(app.internal_data_path());
-    let state: SharedState = Rc::new(RefCell::new(AppState::new(data_path)));
+    let state: SharedState = Rc::new(RefCell::new(AppState::new(data_path, android_locale)));
     let event_state = state.clone();
 
     let init = slint::android::init_with_event_listener(app, move |event| {

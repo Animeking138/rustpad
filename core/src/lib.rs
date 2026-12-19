@@ -90,17 +90,14 @@ impl Note {
 
 const DAY_MS: u64 = 86_400_000;
 
-/// The notebook is the whole persisted document: a list of notes, the next
-/// id to hand out, and an optional user-selected UI language override.
-/// Ids are never reused, even after deletion.
+/// The notebook is the whole persisted document: a list of notes and the next
+/// id to hand out. Ids are never reused, even after deletion.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Notebook {
     #[serde(default)]
     notes: Vec<Note>,
     #[serde(default)]
     next_id: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    language: Option<Language>,
 }
 
 impl Notebook {
@@ -163,14 +160,6 @@ impl Notebook {
 
     pub fn notes(&self) -> &[Note] {
         &self.notes
-    }
-
-    pub fn language(&self) -> Option<Language> {
-        self.language
-    }
-
-    pub fn set_language(&mut self, lang: Language) {
-        self.language = Some(lang);
     }
 
     pub fn len(&self) -> usize {
@@ -556,18 +545,20 @@ mod tests {
     }
 
     #[test]
-    fn language_persists_and_old_json_loads() {
+    fn old_json_with_legacy_language_field_loads() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("notes.json");
 
-        // Old format without `language` field still loads cleanly.
-        fs::write(&path, r#"{"notes":[],"next_id":1}"#).unwrap();
+        // Older builds persisted a UI language override; it must not break
+        // loading and is dropped the next time the notebook is saved.
+        fs::write(&path, r#"{"notes":[],"next_id":1,"language":"en"}"#).unwrap();
         let mut nb = Notebook::load(&path).unwrap();
-        assert_eq!(nb.language(), None);
+        assert!(nb.is_empty());
 
-        nb.set_language(Language::Ar);
         nb.save(&path).unwrap();
         let reloaded = Notebook::load(&path).unwrap();
-        assert_eq!(reloaded.language(), Some(Language::Ar));
+        assert!(reloaded.is_empty());
+        let saved = fs::read_to_string(&path).unwrap();
+        assert!(!saved.contains("language"));
     }
 }
